@@ -1,0 +1,17 @@
+[
+{
+"token": "aae7149474e8801a2db8d6fb674ec299",
+"sample_data_token": "aae7149474e8801a2db8d6fb674ec299",
+"filename": "lidarseg/v1.0-mapbarber/aae7149474e8801a2db8d6fb674ec299_lidarseg.bin"
+},
+{
+"token": "6b17df73bfdc887e08405080ca23e36c",
+"sample_data_token": "6b17df73bfdc887e08405080ca23e36c",
+"filename": "lidarseg/v1.0-mapbarber/6b17df73bfdc887e08405080ca23e36c_lidarseg.bin"
+},
+{
+"token": "13da77252bcbb2c4e18faf757be5c122",
+"sample_data_token": "13da77252bcbb2c4e18faf757be5c122",
+"filename": "lidarseg/v1.0-mapbarber/13da77252bcbb2c4e18faf757be5c122_lidarseg.bin"
+}
+]

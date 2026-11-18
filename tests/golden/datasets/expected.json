@@ -1,0 +1,1801 @@
+{
+ "find": {
+  "kitti_object/training": {
+   "root": "kitti_object/training",
+   "parts": [],
+   "chosen": null
+  },
+  "kitti_object/training/velodyne": {
+   "root": "kitti_object/training",
+   "parts": [],
+   "chosen": null
+  },
+  "kitti_tracking/training": {
+   "root": "kitti_tracking/training",
+   "parts": [
+    "0000",
+    "0001"
+   ],
+   "chosen": null
+  },
+  "kitti_tracking/training/velodyne/0001": {
+   "root": "kitti_tracking/training",
+   "parts": [
+    "0000",
+    "0001"
+   ],
+   "chosen": "0001"
+  },
+  "raw/2011_09_26/2011_09_26_drive_0001_sync": {
+   "root": "raw/2011_09_26/2011_09_26_drive_0001_sync",
+   "parts": [],
+   "chosen": null
+  },
+  "raw/2011_09_26/2011_09_26_drive_0001_sync/velodyne_points": {
+   "root": "raw/2011_09_26/2011_09_26_drive_0001_sync",
+   "parts": [],
+   "chosen": null
+  },
+  "raw": null
+ },
+ "parts": {
+  "kitti_object/training": [],
+  "kitti_object/training/velodyne": [],
+  "kitti_tracking/training": [
+   "0000",
+   "0001"
+  ],
+  "kitti_tracking/training/velodyne/0001": [],
+  "raw/2011_09_26/2011_09_26_drive_0001_sync": [],
+  "raw/2011_09_26/2011_09_26_drive_0001_sync/velodyne_points": [],
+  "raw": []
+ },
+ "sequences": {
+  "object": {
+   "path": "kitti_object/training",
+   "dataset": "KITTI object",
+   "title": "KITTI object training",
+   "layout": "kitti object",
+   "names": [
+    "000000",
+    "000001"
+   ],
+   "work_folder": "kitti_object/training",
+   "label_path": "kitti_object/training/labels/000000.label",
+   "box_path": "kitti_object/training/boxes/000000.json",
+   "class_file": "kitti_object/training/labels.yaml",
+   "pose_source": null,
+   "poses": null,
+   "calibration": {
+    "P0": [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ]
+    ],
+    "P1": [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ]
+    ],
+    "P2": [
+     [
+      721.5377,
+      0.0,
+      609.5593,
+      44.85728
+     ],
+     [
+      0.0,
+      721.5377,
+      172.854,
+      0.2163791
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.002745884
+     ]
+    ],
+    "P3": [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ]
+    ],
+    "R0_rect": [
+     [
+      0.9999239,
+      0.00983776,
+      -0.007445048
+     ],
+     [
+      -0.009869795,
+      0.9999421,
+      -0.004278459
+     ],
+     [
+      0.007402527,
+      0.004351614,
+      0.9999631
+     ]
+    ],
+    "Tr_velo_to_cam": [
+     [
+      0.0,
+      -1.0,
+      0.0,
+      -0.004
+     ],
+     [
+      0.01047178412,
+      0.0,
+      -0.9999451694,
+      -0.076
+     ],
+     [
+      0.9999451694,
+      0.0,
+      0.01047178412,
+      -0.27
+     ]
+    ],
+    "Tr_imu_to_velo": [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ]
+    ]
+   },
+   "image_size": [
+    1242,
+    375
+   ],
+   "dataset_classes": "# MapBarber label classes\nclasses:\n  - {id: 1, name: \"Car\", color: [100, 150, 245], role: obstacle, soft: false}\n  - {id: 2, name: \"Van\", color: [100, 230, 245], role: obstacle, soft: false}\n  - {id: 3, name: \"Truck\", color: [80, 30, 180], role: obstacle, soft: false}\n  - {id: 4, name: \"Pedestrian\", color: [255, 30, 30], role: obstacle, soft: true}\n  - {id: 5, name: \"Person_sitting\", color: [255, 140, 60], role: obstacle, soft: true}\n  - {id: 6, name: \"Cyclist\", color: [255, 40, 200], role: obstacle, soft: true}\n  - {id: 7, name: \"Tram\", color: [150, 60, 30], role: obstacle, soft: false}\n  - {id: 8, name: \"Misc\", color: [255, 240, 150], role: obstacle, soft: false}\n",
+   "boxes": [
+    [
+     {
+      "class": 1,
+      "instance": 1,
+      "center": [
+       46.9839904303922,
+       0.31712986646641544,
+       -0.6658025284692703
+      ],
+      "size": [
+       3.64,
+       1.67,
+       1.65
+      ],
+      "yaw": 0.011800377596178909,
+      "key": true,
+      "source": {
+       "fields": [
+        "Car",
+        "0.00",
+        "0",
+        "-1.58",
+        "587.01",
+        "173.33",
+        "614.12",
+        "200.12",
+        "1.65",
+        "1.67",
+        "3.64",
+        "-0.65",
+        "1.71",
+        "46.70",
+        "-1.59"
+       ],
+       "format": "kitti",
+       "class": 1,
+       "geometry": [
+        46.9839904303922,
+        0.31712986646641544,
+        -0.6658025284692703,
+        3.64,
+        1.67,
+        1.65,
+        0.011800377596178909
+       ]
+      }
+     },
+     {
+      "class": 4,
+      "instance": 2,
+      "center": [
+       8.675988453892435,
+       -1.89160659858569,
+       -0.5648432687821866
+      ],
+      "size": [
+       1.2,
+       0.48,
+       1.89
+      ],
+      "yaw": -1.5881386857526072,
+      "key": true,
+      "source": {
+       "fields": [
+        "Pedestrian",
+        "0.25",
+        "1",
+        "-2.10",
+        "712.40",
+        "143.00",
+        "810.73",
+        "307.92",
+        "1.89",
+        "0.48",
+        "1.20",
+        "1.84",
+        "1.47",
+        "8.41",
+        "0.01"
+       ],
+       "format": "kitti",
+       "class": 4,
+       "geometry": [
+        8.675988453892435,
+        -1.89160659858569,
+        -0.5648432687821866,
+        1.2,
+        0.48,
+        1.89,
+        -1.5881386857526072
+       ]
+      }
+     }
+    ],
+    []
+   ],
+   "kept": [
+    [
+     [
+      "DontCare",
+      "-1",
+      "-1",
+      "-10",
+      "503.89",
+      "169.71",
+      "590.61",
+      "190.13",
+      "-1",
+      "-1",
+      "-1",
+      "-1000",
+      "-1000",
+      "-1000",
+      "-10"
+     ]
+    ],
+    []
+   ],
+   "classes_after": "# MapBarber label classes\nclasses:\n  - {id: 1, name: \"Car\", color: [100, 150, 245], role: obstacle, soft: false}\n  - {id: 2, name: \"Van\", color: [100, 230, 245], role: obstacle, soft: false}\n  - {id: 3, name: \"Truck\", color: [80, 30, 180], role: obstacle, soft: false}\n  - {id: 4, name: \"Pedestrian\", color: [255, 30, 30], role: obstacle, soft: true}\n  - {id: 5, name: \"Person_sitting\", color: [255, 140, 60], role: obstacle, soft: true}\n  - {id: 6, name: \"Cyclist\", color: [255, 40, 200], role: obstacle, soft: true}\n  - {id: 7, name: \"Tram\", color: [150, 60, 30], role: obstacle, soft: false}\n  - {id: 8, name: \"Misc\", color: [255, 240, 150], role: obstacle, soft: false}\n"
+  },
+  "tracking": {
+   "path": "kitti_tracking/training::0000",
+   "dataset": "KITTI tracking",
+   "title": "KITTI tracking 0000",
+   "layout": "kitti tracking",
+   "names": [
+    "000000",
+    "000001",
+    "000002"
+   ],
+   "work_folder": "kitti_tracking/training/mapbarber/0000",
+   "label_path": "kitti_tracking/training/mapbarber/0000/labels/000000.label",
+   "box_path": "kitti_tracking/training/mapbarber/0000/boxes/000000.json",
+   "class_file": "kitti_tracking/training/mapbarber/0000/labels.yaml",
+   "pose_source": "oxts",
+   "poses": [
+    [
+     [
+      1.0,
+      -4.1954054679167616e-33,
+      0.0,
+      0.0
+     ],
+     [
+      -1.0697700316054812e-33,
+      1.0,
+      0.0,
+      2.5849394142282115e-26
+     ],
+     [
+      0.0,
+      -1.925929944387236e-34,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    [
+     [
+      0.999950005416457,
+      -0.009994848980753278,
+      0.00029943526789004936,
+      -9.99984331429005e-05
+     ],
+     [
+      0.00999481898750261,
+      0.9999500453982935,
+      0.0001014956044768679,
+      0.0002999401185661555
+     ],
+     [
+      -0.00030043474295946004,
+      -9.849772894535844e-05,
+      0.99999995001858,
+      0.009995000564231304
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    [
+     [
+      0.9998000266652444,
+      -0.019988728478188073,
+      0.0005978411174334258,
+      -0.000199996866285801
+     ],
+     [
+      0.019988608508184815,
+      0.9998001865885926,
+      0.0002059789350093814,
+      0.0005998800043016673
+     ],
+     [
+      -0.0006018389177644032,
+      -0.00019398773266838398,
+      0.9999998000793183,
+      0.019990001132100588
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   "calibration": {
+    "P0": [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ]
+    ],
+    "P1": [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ]
+    ],
+    "P2": [
+     [
+      721.5377,
+      0.0,
+      609.5593,
+      44.85728
+     ],
+     [
+      0.0,
+      721.5377,
+      172.854,
+      0.2163791
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.002745884
+     ]
+    ],
+    "P3": [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ]
+    ],
+    "R0_rect": [
+     [
+      0.9999239,
+      0.00983776,
+      -0.007445048
+     ],
+     [
+      -0.009869795,
+      0.9999421,
+      -0.004278459
+     ],
+     [
+      0.007402527,
+      0.004351614,
+      0.9999631
+     ]
+    ],
+    "Tr_velo_to_cam": [
+     [
+      0.0,
+      -1.0,
+      0.0,
+      -0.004
+     ],
+     [
+      0.01047178412,
+      0.0,
+      -0.9999451694,
+      -0.076
+     ],
+     [
+      0.9999451694,
+      0.0,
+      0.01047178412,
+      -0.27
+     ]
+    ],
+    "Tr_imu_to_velo": [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ]
+    ]
+   },
+   "image_size": null,
+   "dataset_classes": "# MapBarber label classes\nclasses:\n  - {id: 1, name: \"Car\", color: [100, 150, 245], role: obstacle, soft: false}\n  - {id: 2, name: \"Van\", color: [100, 230, 245], role: obstacle, soft: false}\n  - {id: 3, name: \"Truck\", color: [80, 30, 180], role: obstacle, soft: false}\n  - {id: 4, name: \"Pedestrian\", color: [255, 30, 30], role: obstacle, soft: true}\n  - {id: 5, name: \"Person_sitting\", color: [255, 140, 60], role: obstacle, soft: true}\n  - {id: 6, name: \"Cyclist\", color: [255, 40, 200], role: obstacle, soft: true}\n  - {id: 7, name: \"Tram\", color: [150, 60, 30], role: obstacle, soft: false}\n  - {id: 8, name: \"Misc\", color: [255, 240, 150], role: obstacle, soft: false}\n",
+   "boxes": [
+    [
+     {
+      "class": 1,
+      "instance": 1,
+      "center": [
+       46.9839904303922,
+       0.31712986646641544,
+       -0.6658025284692703
+      ],
+      "size": [
+       3.64,
+       1.67,
+       1.65
+      ],
+      "yaw": 0.011800377596178909,
+      "key": true,
+      "source": {
+       "fields": [
+        "Car",
+        "0",
+        "0",
+        "-1.570796",
+        "587.0",
+        "173.3",
+        "614.1",
+        "200.1",
+        "1.650000",
+        "1.670000",
+        "3.640000",
+        "-0.650000",
+        "1.710000",
+        "46.700000",
+        "-1.590000"
+       ],
+       "track": 0,
+       "format": "kitti",
+       "class": 1,
+       "geometry": [
+        46.9839904303922,
+        0.31712986646641544,
+        -0.6658025284692703,
+        3.64,
+        1.67,
+        1.65,
+        0.011800377596178909
+       ]
+      }
+     },
+     {
+      "class": 4,
+      "instance": 2,
+      "center": [
+       8.675988453892435,
+       -1.89160659858569,
+       -0.5648432687821866
+      ],
+      "size": [
+       1.2,
+       0.48,
+       1.89
+      ],
+      "yaw": -1.5881386857526072,
+      "key": true,
+      "source": {
+       "fields": [
+        "Pedestrian",
+        "1",
+        "2",
+        "-2.100000",
+        "712.4",
+        "143.0",
+        "810.7",
+        "307.9",
+        "1.890000",
+        "0.480000",
+        "1.200000",
+        "1.840000",
+        "1.470000",
+        "8.410000",
+        "0.010000"
+       ],
+       "track": 1,
+       "format": "kitti",
+       "class": 4,
+       "geometry": [
+        8.675988453892435,
+        -1.89160659858569,
+        -0.5648432687821866,
+        1.2,
+        0.48,
+        1.89,
+        -1.5881386857526072
+       ]
+      }
+     }
+    ],
+    [
+     {
+      "class": 1,
+      "instance": 1,
+      "center": [
+       45.98330236305469,
+       0.2245400050219128,
+       -0.6729140690305344
+      ],
+      "size": [
+       3.64,
+       1.67,
+       1.65
+      ],
+      "yaw": 0.011800377596178909,
+      "key": true,
+      "source": {
+       "fields": [
+        "Car",
+        "0",
+        "0",
+        "-1.570796",
+        "587.0",
+        "173.3",
+        "614.1",
+        "200.1",
+        "1.650000",
+        "1.670000",
+        "3.640000",
+        "-0.550000",
+        "1.710000",
+        "45.700000",
+        "-1.590000"
+       ],
+       "track": 0,
+       "format": "kitti",
+       "class": 1,
+       "geometry": [
+        45.98330236305469,
+        0.2245400050219128,
+        -0.6729140690305344,
+        3.64,
+        1.67,
+        1.65,
+        0.011800377596178909
+       ]
+      }
+     },
+     {
+      "class": 4,
+      "instance": 2,
+      "center": [
+       8.675988453892435,
+       -1.89160659858569,
+       -0.5648432687821866
+      ],
+      "size": [
+       1.2,
+       0.48,
+       1.89
+      ],
+      "yaw": -1.5881386857526072,
+      "key": true,
+      "source": {
+       "fields": [
+        "Pedestrian",
+        "1",
+        "2",
+        "-2.100000",
+        "712.4",
+        "143.0",
+        "810.7",
+        "307.9",
+        "1.890000",
+        "0.480000",
+        "1.200000",
+        "1.840000",
+        "1.470000",
+        "8.410000",
+        "0.010000"
+       ],
+       "track": 1,
+       "format": "kitti",
+       "class": 4,
+       "geometry": [
+        8.675988453892435,
+        -1.89160659858569,
+        -0.5648432687821866,
+        1.2,
+        0.48,
+        1.89,
+        -1.5881386857526072
+       ]
+      }
+     }
+    ],
+    [
+     {
+      "class": 1,
+      "instance": 1,
+      "center": [
+       44.98261429571718,
+       0.13195014357741008,
+       -0.6800256095917983
+      ],
+      "size": [
+       3.64,
+       1.67,
+       1.65
+      ],
+      "yaw": 0.011800377596178909,
+      "key": true,
+      "source": {
+       "fields": [
+        "Car",
+        "0",
+        "0",
+        "-1.570796",
+        "587.0",
+        "173.3",
+        "614.1",
+        "200.1",
+        "1.650000",
+        "1.670000",
+        "3.640000",
+        "-0.450000",
+        "1.710000",
+        "44.700000",
+        "-1.590000"
+       ],
+       "track": 0,
+       "format": "kitti",
+       "class": 1,
+       "geometry": [
+        44.98261429571718,
+        0.13195014357741008,
+        -0.6800256095917983,
+        3.64,
+        1.67,
+        1.65,
+        0.011800377596178909
+       ]
+      }
+     },
+     {
+      "class": 4,
+      "instance": 2,
+      "center": [
+       8.675988453892435,
+       -1.89160659858569,
+       -0.5648432687821866
+      ],
+      "size": [
+       1.2,
+       0.48,
+       1.89
+      ],
+      "yaw": -1.5881386857526072,
+      "key": true,
+      "source": {
+       "fields": [
+        "Pedestrian",
+        "1",
+        "2",
+        "-2.100000",
+        "712.4",
+        "143.0",
+        "810.7",
+        "307.9",
+        "1.890000",
+        "0.480000",
+        "1.200000",
+        "1.840000",
+        "1.470000",
+        "8.410000",
+        "0.010000"
+       ],
+       "track": 1,
+       "format": "kitti",
+       "class": 4,
+       "geometry": [
+        8.675988453892435,
+        -1.89160659858569,
+        -0.5648432687821866,
+        1.2,
+        0.48,
+        1.89,
+        -1.5881386857526072
+       ]
+      }
+     }
+    ]
+   ],
+   "kept": [
+    [
+     [
+      "DontCare",
+      "-1",
+      "-1",
+      "-10.000000",
+      "503.89",
+      "169.71",
+      "590.61",
+      "190.13",
+      "-1.000000",
+      "-1.000000",
+      "-1.000000",
+      "-1000.000000",
+      "-1000.000000",
+      "-1000.000000",
+      "-10.000000"
+     ]
+    ],
+    [
+     [
+      "DontCare",
+      "-1",
+      "-1",
+      "-10.000000",
+      "503.89",
+      "169.71",
+      "590.61",
+      "190.13",
+      "-1.000000",
+      "-1.000000",
+      "-1.000000",
+      "-1000.000000",
+      "-1000.000000",
+      "-1000.000000",
+      "-10.000000"
+     ]
+    ],
+    [
+     [
+      "DontCare",
+      "-1",
+      "-1",
+      "-10.000000",
+      "503.89",
+      "169.71",
+      "590.61",
+      "190.13",
+      "-1.000000",
+      "-1.000000",
+      "-1.000000",
+      "-1000.000000",
+      "-1000.000000",
+      "-1000.000000",
+      "-10.000000"
+     ]
+    ]
+   ],
+   "classes_after": "# MapBarber label classes\nclasses:\n  - {id: 1, name: \"Car\", color: [100, 150, 245], role: obstacle, soft: false}\n  - {id: 2, name: \"Van\", color: [100, 230, 245], role: obstacle, soft: false}\n  - {id: 3, name: \"Truck\", color: [80, 30, 180], role: obstacle, soft: false}\n  - {id: 4, name: \"Pedestrian\", color: [255, 30, 30], role: obstacle, soft: true}\n  - {id: 5, name: \"Person_sitting\", color: [255, 140, 60], role: obstacle, soft: true}\n  - {id: 6, name: \"Cyclist\", color: [255, 40, 200], role: obstacle, soft: true}\n  - {id: 7, name: \"Tram\", color: [150, 60, 30], role: obstacle, soft: false}\n  - {id: 8, name: \"Misc\", color: [255, 240, 150], role: obstacle, soft: false}\n"
+  },
+  "tracking_pointed": {
+   "path": "kitti_tracking/training/velodyne/0001",
+   "dataset": "KITTI tracking",
+   "title": "KITTI tracking 0001",
+   "layout": "kitti tracking",
+   "names": [
+    "000000"
+   ],
+   "work_folder": "kitti_tracking/training/mapbarber/0001",
+   "label_path": "kitti_tracking/training/mapbarber/0001/labels/000000.label",
+   "box_path": "kitti_tracking/training/mapbarber/0001/boxes/000000.json",
+   "class_file": "kitti_tracking/training/mapbarber/0001/labels.yaml",
+   "pose_source": null,
+   "poses": null,
+   "calibration": {
+    "P0": [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ]
+    ],
+    "P1": [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ]
+    ],
+    "P2": [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ]
+    ],
+    "P3": [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ]
+    ],
+    "R0_rect": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "Tr_velo_to_cam": [
+     [
+      0.0,
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   "image_size": null,
+   "dataset_classes": "# MapBarber label classes\nclasses:\n  - {id: 1, name: \"Car\", color: [100, 150, 245], role: obstacle, soft: false}\n  - {id: 2, name: \"Van\", color: [100, 230, 245], role: obstacle, soft: false}\n  - {id: 3, name: \"Truck\", color: [80, 30, 180], role: obstacle, soft: false}\n  - {id: 4, name: \"Pedestrian\", color: [255, 30, 30], role: obstacle, soft: true}\n  - {id: 5, name: \"Person_sitting\", color: [255, 140, 60], role: obstacle, soft: true}\n  - {id: 6, name: \"Cyclist\", color: [255, 40, 200], role: obstacle, soft: true}\n  - {id: 7, name: \"Tram\", color: [150, 60, 30], role: obstacle, soft: false}\n  - {id: 8, name: \"Misc\", color: [255, 240, 150], role: obstacle, soft: false}\n",
+   "boxes": [
+    []
+   ],
+   "kept": [
+    []
+   ],
+   "classes_after": "# MapBarber label classes\nclasses:\n  - {id: 1, name: \"Car\", color: [100, 150, 245], role: obstacle, soft: false}\n  - {id: 2, name: \"Van\", color: [100, 230, 245], role: obstacle, soft: false}\n  - {id: 3, name: \"Truck\", color: [80, 30, 180], role: obstacle, soft: false}\n  - {id: 4, name: \"Pedestrian\", color: [255, 30, 30], role: obstacle, soft: true}\n  - {id: 5, name: \"Person_sitting\", color: [255, 140, 60], role: obstacle, soft: true}\n  - {id: 6, name: \"Cyclist\", color: [255, 40, 200], role: obstacle, soft: true}\n  - {id: 7, name: \"Tram\", color: [150, 60, 30], role: obstacle, soft: false}\n  - {id: 8, name: \"Misc\", color: [255, 240, 150], role: obstacle, soft: false}\n"
+  },
+  "raw": {
+   "path": "raw/2011_09_26/2011_09_26_drive_0001_sync",
+   "dataset": "KITTI raw",
+   "title": "KITTI raw 2011_09_26_drive_0001_sync",
+   "layout": "kitti raw",
+   "names": [
+    "0000000000",
+    "0000000001",
+    "0000000002"
+   ],
+   "work_folder": "raw/2011_09_26/2011_09_26_drive_0001_sync",
+   "label_path": "raw/2011_09_26/2011_09_26_drive_0001_sync/labels/0000000000.label",
+   "box_path": "raw/2011_09_26/2011_09_26_drive_0001_sync/boxes/0000000000.json",
+   "class_file": "raw/2011_09_26/2011_09_26_drive_0001_sync/labels.yaml",
+   "pose_source": "oxts",
+   "poses": [
+    [
+     [
+      1.0000000000000002,
+      -1.157745830833678e-19,
+      3.6133746093869827e-19,
+      0.0
+     ],
+     [
+      -1.645680801957786e-19,
+      1.0,
+      1.0051743910722046e-18,
+      0.0
+     ],
+     [
+      3.389296381251172e-19,
+      -4.2033967579027715e-19,
+      0.9999999999999999,
+      1.1102230246251565e-16
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    [
+     [
+      0.9997500134154695,
+      -0.0201480004470621,
+      -0.009693746916150167,
+      1.5641971753689266
+     ],
+     [
+      0.020147500901171456,
+      0.999797007366308,
+      -0.00014926170024908512,
+      -0.941064953271046
+     ],
+     [
+      0.009694787958880296,
+      -4.608039421084022e-05,
+      0.9999530033842922,
+      0.1255094210507378
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    [
+     [
+      0.9990002392725278,
+      -0.040287741072958724,
+      -0.01937575157141358,
+      3.1279971420199746
+     ],
+     [
+      0.04028186494726212,
+      0.9991881155232176,
+      -0.0006936844825104271,
+      -1.8823267617670818
+     ],
+     [
+      0.01938797063438293,
+      -8.750045452079832e-05,
+      0.9998120318327014,
+      0.25094089997995983
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ]
+   ],
+   "calibration": {
+    "P0": [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ]
+    ],
+    "P1": [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ]
+    ],
+    "P2": [
+     [
+      721.5377,
+      0.0,
+      609.5593,
+      44.85728
+     ],
+     [
+      0.0,
+      721.5377,
+      172.854,
+      0.2163791
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.002745884
+     ]
+    ],
+    "P3": [
+     [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+     ]
+    ],
+    "R0_rect": [
+     [
+      0.9999239,
+      0.00983776,
+      -0.007445048
+     ],
+     [
+      -0.009869795,
+      0.9999421,
+      -0.004278459
+     ],
+     [
+      0.007402527,
+      0.004351614,
+      0.9999631
+     ]
+    ],
+    "Tr_velo_to_cam": [
+     [
+      0.0,
+      -1.0,
+      0.0,
+      -0.004
+     ],
+     [
+      0.01047178412,
+      0.0,
+      -0.9999451694,
+      -0.076
+     ],
+     [
+      0.9999451694,
+      0.0,
+      0.01047178412,
+      -0.27
+     ]
+    ],
+    "S_rect_02": [
+     1242.0,
+     375.0
+    ],
+    "Tr_imu_to_velo": [
+     [
+      0.9999976,
+      0.0007553071,
+      -0.002035826,
+      -0.8086759
+     ],
+     [
+      -0.0007854027,
+      0.9998898,
+      -0.01482298,
+      0.3195559
+     ],
+     [
+      0.002024406,
+      0.01482454,
+      0.9998881,
+      -0.7997231
+     ]
+    ]
+   },
+   "image_size": null,
+   "dataset_classes": null,
+   "boxes": [
+    [
+     {
+      "class": 2,
+      "instance": 2,
+      "center": [
+       -3.0,
+       4.0,
+       -1.0
+      ],
+      "size": [
+       0.5,
+       0.5,
+       1.0
+      ],
+      "yaw": 1.2,
+      "key": true,
+      "source": {
+       "type": "Misc",
+       "pose": {
+        "tx": "-3",
+        "ty": "4",
+        "tz": "-1.5",
+        "rx": "0",
+        "ry": "0",
+        "rz": "1.2",
+        "state": "1",
+        "occlusion": "2",
+        "occlusion_kf": "0",
+        "truncation": "99",
+        "amt_occlusion": "0",
+        "amt_occlusion_kf": "-1",
+        "amt_border_l": "0",
+        "amt_border_r": "0",
+        "amt_border_kf": "-1"
+       },
+       "format": "kitti raw",
+       "class": 2,
+       "geometry": [
+        -3.0,
+        4.0,
+        -1.0,
+        0.5,
+        0.5,
+        1.0,
+        1.2
+       ]
+      }
+     }
+    ],
+    [
+     {
+      "class": 10,
+      "instance": 1,
+      "center": [
+       10.0,
+       2.0,
+       -0.95
+      ],
+      "size": [
+       4.0,
+       1.6,
+       1.5
+      ],
+      "yaw": 0.0,
+      "key": true,
+      "source": {
+       "type": "Car",
+       "pose": {
+        "tx": "10",
+        "ty": "2",
+        "tz": "-1.7",
+        "rx": "0",
+        "ry": "0",
+        "rz": "0.0",
+        "state": "1",
+        "occlusion": "0",
+        "occlusion_kf": "1",
+        "truncation": "0",
+        "amt_occlusion": "0",
+        "amt_occlusion_kf": "-1",
+        "amt_border_l": "0",
+        "amt_border_r": "0",
+        "amt_border_kf": "-1"
+       },
+       "format": "kitti raw",
+       "class": 10,
+       "geometry": [
+        10.0,
+        2.0,
+        -0.95,
+        4.0,
+        1.6,
+        1.5,
+        0.0
+       ]
+      }
+     }
+    ],
+    [
+     {
+      "class": 10,
+      "instance": 1,
+      "center": [
+       11.0,
+       2.0,
+       -0.95
+      ],
+      "size": [
+       4.0,
+       1.6,
+       1.5
+      ],
+      "yaw": 0.1,
+      "key": true,
+      "source": {
+       "type": "Car",
+       "pose": {
+        "tx": "11",
+        "ty": "2",
+        "tz": "-1.7",
+        "rx": "0",
+        "ry": "0",
+        "rz": "0.1",
+        "state": "1",
+        "occlusion": "0",
+        "occlusion_kf": "1",
+        "truncation": "0",
+        "amt_occlusion": "0",
+        "amt_occlusion_kf": "-1",
+        "amt_border_l": "0",
+        "amt_border_r": "0",
+        "amt_border_kf": "-1"
+       },
+       "format": "kitti raw",
+       "class": 10,
+       "geometry": [
+        11.0,
+        2.0,
+        -0.95,
+        4.0,
+        1.6,
+        1.5,
+        0.1
+       ]
+      }
+     }
+    ]
+   ],
+   "kept": [
+    [],
+    [],
+    []
+   ],
+   "classes_after": "# MapBarber label classes\nclasses:\n  - {id: 1, name: \"outlier\", color: [44, 83, 178], role: ignore, soft: false}\n  - {id: 2, name: \"Misc\", color: [127, 210, 10], role: obstacle, soft: false}\n  - {id: 10, name: \"car\", color: [167, 178, 44], role: obstacle, soft: false}\n  - {id: 11, name: \"bicycle\", color: [168, 10, 210], role: obstacle, soft: false}\n  - {id: 13, name: \"bus\", color: [178, 72, 44], role: obstacle, soft: false}\n  - {id: 15, name: \"motorcycle\", color: [159, 242, 109], role: obstacle, soft: false}\n  - {id: 16, name: \"on-rails\", color: [178, 44, 134], role: obstacle, soft: false}\n  - {id: 18, name: \"truck\", color: [242, 208, 109], role: obstacle, soft: false}\n  - {id: 20, name: \"other-vehicle\", color: [10, 210, 43], role: obstacle, soft: false}\n  - {id: 30, name: \"person\", color: [109, 209, 242], role: ignore, soft: true}\n  - {id: 31, name: \"bicyclist\", color: [178, 172, 44], role: ignore, soft: true}\n  - {id: 32, name: \"motorcyclist\", color: [142, 10, 210], role: ignore, soft: true}\n  - {id: 40, name: \"road\", color: [88, 44, 178], role: free, soft: false}\n  - {id: 44, name: \"parking\", color: [178, 210, 10], role: free, soft: false}\n  - {id: 48, name: \"sidewalk\", color: [109, 109, 242], role: free, soft: false}\n  - {id: 49, name: \"other-ground\", color: [84, 178, 44], role: free, soft: false}\n  - {id: 50, name: \"building\", color: [210, 10, 128], role: obstacle, soft: false}\n  - {id: 51, name: \"fence\", color: [109, 226, 242], role: obstacle, soft: false}\n  - {id: 52, name: \"other-structure\", color: [178, 155, 44], role: obstacle, soft: false}\n  - {id: 60, name: \"lane-marking\", color: [242, 174, 109], role: free, soft: false}\n  - {id: 70, name: \"vegetation\", color: [101, 178, 44], role: obstacle, soft: false}\n  - {id: 71, name: \"trunk\", color: [210, 10, 153], role: obstacle, soft: false}\n  - {id: 72, name: \"terrain\", color: [109, 242, 241], role: free, soft: false}\n  - {id: 80, name: \"pole\", color: [10, 210, 141], role: obstacle, soft: false}\n  - {id: 81, name: \"traffic-sign\", color: [242, 157, 109], role: obstacle, soft: false}\n  - {id: 99, name: \"other-object\", color: [227, 242, 109], role: obstacle, soft: false}\n  - {id: 252, name: \"moving-car\", color: [171, 109, 242], role: ignore, soft: false}\n  - {id: 253, name: \"moving-bicyclist\", color: [44, 178, 68], role: ignore, soft: true}\n  - {id: 254, name: \"moving-person\", color: [210, 10, 33], role: ignore, soft: true}\n  - {id: 255, name: \"moving-motorcyclist\", color: [109, 163, 242], role: ignore, soft: true}\n  - {id: 256, name: \"moving-on-rails\", color: [138, 178, 44], role: ignore, soft: false}\n  - {id: 257, name: \"moving-bus\", color: [210, 10, 208], role: ignore, soft: false}\n  - {id: 258, name: \"moving-truck\", color: [109, 242, 204], role: ignore, soft: false}\n  - {id: 259, name: \"moving-other-vehicle\", color: [178, 101, 44], role: ignore, soft: false}\n"
+  }
+ },
+ "names": {
+  "Car": {
+   "kitti": "Car",
+   "semantickitti": "car",
+   "nuscenes": "vehicle.car",
+   "argoverse2": "REGULAR_VEHICLE"
+  },
+  "car": {
+   "kitti": "Car",
+   "semantickitti": "car",
+   "nuscenes": "vehicle.car",
+   "argoverse2": "REGULAR_VEHICLE"
+  },
+  "PEDESTRIAN": {
+   "kitti": "Pedestrian",
+   "semantickitti": "person",
+   "nuscenes": "human.pedestrian.adult",
+   "argoverse2": "PEDESTRIAN"
+  },
+  "person": {
+   "kitti": "Pedestrian",
+   "semantickitti": "person",
+   "nuscenes": "human.pedestrian.adult",
+   "argoverse2": "PEDESTRIAN"
+  },
+  "bicyclist": {
+   "kitti": "Cyclist",
+   "semantickitti": "bicyclist",
+   "nuscenes": "vehicle.bicycle",
+   "argoverse2": "BICYCLIST"
+  },
+  "vehicle.car": {
+   "kitti": "Car",
+   "semantickitti": "car",
+   "nuscenes": "vehicle.car",
+   "argoverse2": "REGULAR_VEHICLE"
+  },
+  "human.pedestrian.child": {
+   "kitti": "Pedestrian",
+   "semantickitti": "person",
+   "nuscenes": "human.pedestrian.child",
+   "argoverse2": "PEDESTRIAN"
+  },
+  "road": {
+   "kitti": null,
+   "semantickitti": "road",
+   "nuscenes": "flat.driveable_surface",
+   "argoverse2": null
+  },
+  "Van": {
+   "kitti": "Van",
+   "semantickitti": "car",
+   "nuscenes": "vehicle.car",
+   "argoverse2": "REGULAR_VEHICLE"
+  },
+  "Person (sitting)": {
+   "kitti": "Person (sitting)",
+   "semantickitti": "person",
+   "nuscenes": "human.pedestrian.adult",
+   "argoverse2": "PEDESTRIAN"
+  },
+  "moving-car": {
+   "kitti": "Car",
+   "semantickitti": "moving-car",
+   "nuscenes": "vehicle.car",
+   "argoverse2": "REGULAR_VEHICLE"
+  },
+  "TRUCK_CAB": {
+   "kitti": "Truck",
+   "semantickitti": "truck",
+   "nuscenes": "vehicle.truck",
+   "argoverse2": "TRUCK_CAB"
+  },
+  "nothing like it": {
+   "kitti": null,
+   "semantickitti": null,
+   "nuscenes": null,
+   "argoverse2": null
+  }
+ },
+ "image_boxes": [
+  {
+   "box": {
+    "class": 1,
+    "instance": 1,
+    "center": [
+     46.9839904303922,
+     0.31712986646641544,
+     -0.6658025284692703
+    ],
+    "size": [
+     3.64,
+     1.67,
+     1.65
+    ],
+    "yaw": 0.011800377596178909,
+    "key": true,
+    "source": {
+     "fields": [
+      "Car",
+      "0.00",
+      "0",
+      "-1.58",
+      "587.01",
+      "173.33",
+      "614.12",
+      "200.12",
+      "1.65",
+      "1.67",
+      "3.64",
+      "-0.65",
+      "1.71",
+      "46.70",
+      "-1.59"
+     ],
+     "format": "kitti",
+     "class": 1,
+     "geometry": [
+      46.9839904303922,
+      0.31712986646641544,
+      -0.6658025284692703,
+      3.64,
+      1.67,
+      1.65,
+      0.011800377596178909
+     ]
+    }
+   },
+   "area": [
+    586.9458169665418,
+    173.49814276324528,
+    614.0507665156698,
+    200.29479056109906
+   ]
+  },
+  {
+   "box": {
+    "class": 4,
+    "instance": 2,
+    "center": [
+     8.675988453892435,
+     -1.89160659858569,
+     -0.5648432687821866
+    ],
+    "size": [
+     1.2,
+     0.48,
+     1.89
+    ],
+    "yaw": -1.5881386857526072,
+    "key": true,
+    "source": {
+     "fields": [
+      "Pedestrian",
+      "0.25",
+      "1",
+      "-2.10",
+      "712.40",
+      "143.00",
+      "810.73",
+      "307.92",
+      "1.89",
+      "0.48",
+      "1.20",
+      "1.84",
+      "1.47",
+      "8.41",
+      "0.01"
+     ],
+     "format": "kitti",
+     "class": 4,
+     "geometry": [
+      8.675988453892435,
+      -1.89160659858569,
+      -0.5648432687821866,
+      1.2,
+      0.48,
+      1.89,
+      -1.5881386857526072
+     ]
+    }
+   },
+   "area": [
+    716.3777128683078,
+    135.1236248269928,
+    830.2040111153786,
+    302.9082734191971
+   ]
+  },
+  {
+   "box": {
+    "class": 1,
+    "instance": 1,
+    "center": [
+     48.9839904303922,
+     0.31712986646641544,
+     -0.6658025284692703
+    ],
+    "size": [
+     3.64,
+     1.67,
+     1.65
+    ],
+    "yaw": 0.3118003775961789,
+    "key": true,
+    "source": {
+     "fields": [
+      "Car",
+      "0.00",
+      "0",
+      "-1.58",
+      "587.01",
+      "173.33",
+      "614.12",
+      "200.12",
+      "1.65",
+      "1.67",
+      "3.64",
+      "-0.65",
+      "1.71",
+      "46.70",
+      "-1.59"
+     ],
+     "format": "kitti",
+     "class": 1,
+     "geometry": [
+      46.9839904303922,
+      0.31712986646641544,
+      -0.6658025284692703,
+      3.64,
+      1.67,
+      1.65,
+      0.011800377596178909
+     ]
+    }
+   },
+   "area": [
+    581.0164004086424,
+    173.61215129127237,
+    621.1524551136519,
+    199.29882985515945
+   ]
+  },
+  {
+   "box": {
+    "class": 4,
+    "instance": 2,
+    "center": [
+     8.675988453892435,
+     -1.89160659858569,
+     -0.5648432687821866
+    ],
+    "size": [
+     1.2,
+     0.48,
+     1.89
+    ],
+    "yaw": -1.5881386857526072,
+    "key": true,
+    "source": {
+     "fields": [
+      "Pedestrian",
+      "0.25",
+      "1",
+      "-2.10",
+      "712.40",
+      "143.00",
+      "810.73",
+      "307.92",
+      "1.89",
+      "0.48",
+      "1.20",
+      "1.84",
+      "1.47",
+      "8.41",
+      "0.01"
+     ],
+     "format": "kitti",
+     "class": 4,
+     "geometry": [
+      8.675988453892435,
+      -1.89160659858569,
+      -0.5648432687821866,
+      1.2,
+      0.48,
+      1.89,
+      -1.5881386857526072
+     ]
+    }
+   },
+   "area": [
+    716.3777128683078,
+    135.1236248269928,
+    830.2040111153786,
+    302.9082734191971
+   ]
+  }
+ ],
+ "writes": {
+  "semantic_frames": 3
+ },
+ "class_config": "# Written by MapBarber in the layout of semantic-kitti.yaml\nlabels:\n  0: \"unlabeled\"\n  1: \"outlier\"\n  2: \"Misc\"\n  10: \"car\"\n  11: \"bicycle\"\n  13: \"bus\"\n  15: \"motorcycle\"\n  16: \"on-rails\"\n  18: \"truck\"\n  20: \"other-vehicle\"\n  30: \"person\"\n  31: \"bicyclist\"\n  32: \"motorcyclist\"\n  40: \"road\"\n  44: \"parking\"\n  48: \"sidewalk\"\n  49: \"other-ground\"\n  50: \"building\"\n  51: \"fence\"\n  52: \"other-structure\"\n  60: \"lane-marking\"\n  70: \"vegetation\"\n  71: \"trunk\"\n  72: \"terrain\"\n  80: \"pole\"\n  81: \"traffic-sign\"\n  99: \"other-object\"\n  252: \"moving-car\"\n  253: \"moving-bicyclist\"\n  254: \"moving-person\"\n  255: \"moving-motorcyclist\"\n  256: \"moving-on-rails\"\n  257: \"moving-bus\"\n  258: \"moving-truck\"\n  259: \"moving-other-vehicle\"\ncolor_map: # bgr\n  0: [0, 0, 0]\n  1: [178, 83, 44]\n  2: [10, 210, 127]\n  10: [44, 178, 167]\n  11: [210, 10, 168]\n  13: [44, 72, 178]\n  15: [109, 242, 159]\n  16: [134, 44, 178]\n  18: [109, 208, 242]\n  20: [43, 210, 10]\n  30: [242, 209, 109]\n  31: [44, 172, 178]\n  32: [210, 10, 142]\n  40: [178, 44, 88]\n  44: [10, 210, 178]\n  48: [242, 109, 109]\n  49: [44, 178, 84]\n  50: [128, 10, 210]\n  51: [242, 226, 109]\n  52: [44, 155, 178]\n  60: [109, 174, 242]\n  70: [44, 178, 101]\n  71: [153, 10, 210]\n  72: [241, 242, 109]\n  80: [141, 210, 10]\n  81: [109, 157, 242]\n  99: [109, 242, 227]\n  252: [242, 109, 171]\n  253: [68, 178, 44]\n  254: [33, 10, 210]\n  255: [242, 163, 109]\n  256: [44, 178, 138]\n  257: [208, 10, 210]\n  258: [204, 242, 109]\n  259: [44, 101, 178]\ncontent: # share of points per class\n  0: 0.0700000000\n  1: 0.0000000000\n  2: 0.0000000000\n  10: 0.3000000000\n  11: 0.0000000000\n  13: 0.0000000000\n  15: 0.0000000000\n  16: 0.0000000000\n  18: 0.0000000000\n  20: 0.0000000000\n  30: 0.0300000000\n  31: 0.0000000000\n  32: 0.0000000000\n  40: 0.6000000000\n  44: 0.0000000000\n  48: 0.0000000000\n  49: 0.0000000000\n  50: 0.0000000000\n  51: 0.0000000000\n  52: 0.0000000000\n  60: 0.0000000000\n  70: 0.0000000000\n  71: 0.0000000000\n  72: 0.0000000000\n  80: 0.0000000000\n  81: 0.0000000000\n  99: 0.0000000000\n  252: 0.0000000000\n  253: 0.0000000000\n  254: 0.0000000000\n  255: 0.0000000000\n  256: 0.0000000000\n  257: 0.0000000000\n  258: 0.0000000000\n  259: 0.0000000000\nlearning_map:\n  0: 0\n  1: 0\n  2: 1\n  10: 2\n  11: 3\n  13: 4\n  15: 5\n  16: 6\n  18: 7\n  20: 8\n  30: 0\n  31: 0\n  32: 0\n  40: 9\n  44: 10\n  48: 11\n  49: 12\n  50: 13\n  51: 14\n  52: 15\n  60: 16\n  70: 17\n  71: 18\n  72: 19\n  80: 20\n  81: 21\n  99: 22\n  252: 0\n  253: 0\n  254: 0\n  255: 0\n  256: 0\n  257: 0\n  258: 0\n  259: 0\nlearning_map_inv:\n  0: 0\n  1: 2\n  2: 10\n  3: 11\n  4: 13\n  5: 15\n  6: 16\n  7: 18\n  8: 20\n  9: 40\n  10: 44\n  11: 48\n  12: 49\n  13: 50\n  14: 51\n  15: 52\n  16: 60\n  17: 70\n  18: 71\n  19: 72\n  20: 80\n  21: 81\n  22: 99\nlearning_ignore:\n  0: True\n  1: False\n  2: False\n  3: False\n  4: False\n  5: False\n  6: False\n  7: False\n  8: False\n  9: False\n  10: False\n  11: False\n  12: False\n  13: False\n  14: False\n  15: False\n  16: False\n  17: False\n  18: False\n  19: False\n  20: False\n  21: False\n  22: False\n",
+ "resolved": [
+  [
+   "Car",
+   10
+  ],
+  [
+   "Pedestrian",
+   30
+  ],
+  [
+   "Cyclist",
+   31
+  ],
+  [
+   "Tram",
+   16
+  ],
+  [
+   "Misc",
+   2
+  ],
+  [
+   "Van",
+   10
+  ],
+  [
+   "Misc",
+   2
+  ],
+  [
+   "TRUCK_CAB",
+   18
+  ],
+  [
+   "vehicle.bus.rigid",
+   13
+  ]
+ ]
+}

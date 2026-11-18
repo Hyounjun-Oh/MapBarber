@@ -1,0 +1,4 @@
+# x y z red green blue label instance
+0 0 0 1 2 3 10 0
+1.5 2.5 3.5 255 0 128 40 7
+-1 -2 -3 0 0 0 70000 5

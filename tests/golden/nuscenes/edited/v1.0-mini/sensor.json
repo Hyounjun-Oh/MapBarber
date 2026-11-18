@@ -1,0 +1,12 @@
+[
+{
+"token": "s-lidar",
+"channel": "LIDAR_TOP",
+"modality": "lidar"
+},
+{
+"token": "s-cam",
+"channel": "CAM_FRONT",
+"modality": "camera"
+}
+]

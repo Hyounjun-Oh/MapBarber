@@ -1,0 +1,14 @@
+# SemanticKITTI style
+labels:
+  0 : "unlabeled"
+  10: "car"
+  40: 'road'
+  80: pole   # comment
+color_map: # bgr
+  0 : [0, 0, 0]
+  10: [245, 150, 100]
+  40: [255, 0, 255]
+  99: [1, 2, 3]
+learning_map:
+  0 : 0
+  10: 1

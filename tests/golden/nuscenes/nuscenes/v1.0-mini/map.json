@@ -1,0 +1,11 @@
+[
+{
+"token": "map",
+"log_tokens": [
+"log",
+"log2"
+],
+"category": "semantic_prior",
+"filename": "maps/one.png"
+}
+]

@@ -1,0 +1,12 @@
+[
+{
+"token": "aae7149474e8801a2db8d6fb674ec299",
+"sample_data_token": "aae7149474e8801a2db8d6fb674ec299",
+"filename": "panoptic/v1.0-mapbarber/aae7149474e8801a2db8d6fb674ec299_panoptic.npz"
+},
+{
+"token": "6b17df73bfdc887e08405080ca23e36c",
+"sample_data_token": "6b17df73bfdc887e08405080ca23e36c",
+"filename": "panoptic/v1.0-mapbarber/6b17df73bfdc887e08405080ca23e36c_panoptic.npz"
+}
+]

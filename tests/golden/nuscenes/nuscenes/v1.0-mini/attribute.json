@@ -1,0 +1,12 @@
+[
+{
+"token": "a-parked",
+"name": "vehicle.parked",
+"description": ""
+},
+{
+"token": "a-moving",
+"name": "pedestrian.moving",
+"description": ""
+}
+]

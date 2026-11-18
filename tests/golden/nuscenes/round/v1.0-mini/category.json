@@ -1,0 +1,32 @@
+[
+{
+"token": "c-noise",
+"name": "noise",
+"description": "",
+"index": 0
+},
+{
+"token": "c-ped",
+"name": "human.pedestrian.adult",
+"description": "Adult \u2014 walking",
+"index": 2
+},
+{
+"token": "c-car",
+"name": "vehicle.car",
+"description": "",
+"index": 17
+},
+{
+"token": "c-road",
+"name": "flat.driveable_surface",
+"description": "",
+"index": 24
+},
+{
+"token": "c-other",
+"name": "static.other",
+"description": "",
+"index": 29
+}
+]

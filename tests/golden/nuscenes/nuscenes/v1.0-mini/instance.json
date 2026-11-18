@@ -1,0 +1,16 @@
+[
+{
+"token": "i-car",
+"category_token": "c-car",
+"nbr_annotations": 2,
+"first_annotation_token": "a0",
+"last_annotation_token": "a1"
+},
+{
+"token": "i-ped",
+"category_token": "c-ped",
+"nbr_annotations": 1,
+"first_annotation_token": "a2",
+"last_annotation_token": "a2"
+}
+]

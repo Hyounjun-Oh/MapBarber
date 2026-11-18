@@ -1,0 +1,17 @@
+[
+{
+"token": "sd0",
+"sample_data_token": "sd0",
+"filename": "lidarseg/v1.0-mini/sd0_lidarseg.bin"
+},
+{
+"token": "sd1",
+"sample_data_token": "sd1",
+"filename": "lidarseg/v1.0-mini/sd1_lidarseg.bin"
+},
+{
+"token": "sd2",
+"sample_data_token": "sd2",
+"filename": "lidarseg/v1.0-mini/sd2_lidarseg.bin"
+}
+]

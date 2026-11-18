@@ -1,0 +1,136 @@
+#include "mapbarber/io/record_table.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstring>
+#include <stdexcept>
+#include <unordered_set>
+
+namespace mapbarber::io {
+
+RecordTable::RecordTable(std::vector<Field> fields, std::size_t rows, memory::Category category)
+    : fields_(std::move(fields)), rows_(rows) {
+    std::unordered_set<std::string> seen;
+    for (auto& field : fields_) {
+        if (!seen.insert(field.name).second) throw std::runtime_error("field '" + field.name + "' appears twice");
+        field.offset = record_size_;
+        record_size_ += field.bytes();
+    }
+    data_ = memory::Buffer<std::byte>::zeros(rows_ * record_size_, category);
+    index_axes();
+}
+
+void RecordTable::index_axes() {
+    for (int axis = 0; axis < 3; ++axis) {
+        const Field* field = find(std::string(1, static_cast<char>('x' + axis)));
+        if (field == nullptr && !fields_.empty()) throw std::runtime_error("point records need x, y and z fields");
+        if (field != nullptr) axes_[axis] = static_cast<std::size_t>(field - fields_.data());
+    }
+}
+
+RecordTable RecordTable::clone() const {
+    RecordTable out;
+    out.fields_ = fields_;
+    out.rows_ = rows_;
+    out.record_size_ = record_size_;
+    out.data_ = data_.clone();
+    out.precise_ = precise_.clone();
+    out.synthetic = synthetic;
+    out.pcd = pcd;
+    out.ply_elements = ply_elements;
+    out.index_axes();
+    return out;
+}
+
+const Field* RecordTable::find(std::string_view name) const noexcept {
+    for (const auto& field : fields_)
+        if (field.name == name) return &field;
+    return nullptr;
+}
+
+RecordTable coordinates_only(std::size_t rows) {
+    RecordTable table({{"x", Scalar::F8}, {"y", Scalar::F8}, {"z", Scalar::F8}}, rows);
+    table.synthetic = true;
+    return table;
+}
+
+namespace {
+constexpr std::string_view kClassFields[] = {"label", "labels", "class", "classification", "semantic", "category",
+                                             "scalar_classification", "scalar_label"};
+constexpr std::string_view kInstanceFields[] = {"instance", "instance_id", "instances", "object", "object_id",
+                                                "scalar_instance"};
+
+std::string lowered(std::string_view text) {
+    std::string out(text);
+    std::transform(out.begin(), out.end(), out.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return out;
+}
+
+template <std::size_t N>
+const Field* first_named(const RecordTable& table, const std::string_view (&names)[N]) noexcept {
+    for (const auto wanted : names)
+        for (const auto& field : table.fields())
+            if (field.count == 1 && lowered(field.name) == wanted) return &field;
+    return nullptr;
+}
+
+double clipped(double value, double high) noexcept {  // np.clip(np.nan_to_num(value), 0, high)
+    if (std::isnan(value)) return 0;
+    return std::clamp(value, 0.0, high);
+}
+}  // namespace
+
+std::pair<const Field*, const Field*> label_fields(const RecordTable& table) noexcept {
+    if (table.synthetic) return {nullptr, nullptr};
+    return {first_named(table, kClassFields), first_named(table, kInstanceFields)};
+}
+
+Labels table_labels(const RecordTable& table) {
+    Labels out;
+    const auto [cls_field, inst_field] = label_fields(table);
+    if (cls_field) {
+        out.cls = memory::Buffer<std::uint16_t>::uninitialized(table.size(), memory::Category::Labels);
+        for (std::size_t i = 0; i < table.size(); ++i)
+            out.cls[i] = static_cast<std::uint16_t>(clipped(table.get(i, *cls_field), 65535.0));
+    }
+    if (inst_field) {
+        out.inst = memory::Buffer<std::uint32_t>::uninitialized(table.size(), memory::Category::Labels);
+        for (std::size_t i = 0; i < table.size(); ++i)
+            out.inst[i] = static_cast<std::uint32_t>(clipped(table.get(i, *inst_field), 4294967295.0));
+    }
+    return out;
+}
+
+RecordTable with_labels(const RecordTable& source, std::span<const std::uint16_t> cls, std::span<const std::uint32_t> inst) {
+    // A synthetic table becomes float32 x y z first, as formats._xyz_table does.
+    RecordTable base;
+    if (source.synthetic) {
+        base = RecordTable({{"x", Scalar::F4}, {"y", Scalar::F4}, {"z", Scalar::F4}}, source.size());
+        for (std::size_t i = 0; i < source.size(); ++i)
+            for (int axis = 0; axis < 3; ++axis) base.set(i, base.fields()[axis], source.coordinate(i, axis));
+    }
+    const RecordTable& table = source.synthetic ? base : source;
+    auto [cls_field, inst_field] = label_fields(table);
+    const bool any_object = std::any_of(inst.begin(), inst.end(), [](std::uint32_t v) { return v != 0; });
+    std::vector<Field> fields = table.fields();
+    if (!cls_field) fields.push_back({"label", Scalar::U2});
+    if (!inst_field && !inst.empty() && any_object) fields.push_back({"instance", Scalar::U4});
+    RecordTable out(fields, table.size(), memory::Category::Points);
+    out.pcd = table.pcd;
+    out.ply_elements = table.ply_elements;
+    for (std::size_t i = 0; i < table.size(); ++i) std::memcpy(out.record(i), table.record(i), table.record_size());
+    if (table.has_precise_coordinates()) {
+        auto xyz = memory::Buffer<double>::uninitialized(3 * table.size(), memory::Category::Points);
+        for (std::size_t i = 0; i < table.size(); ++i)
+            for (int axis = 0; axis < 3; ++axis) xyz[3 * i + axis] = table.coordinate(i, axis);
+        out.keep_precise_coordinates(std::move(xyz));
+    }
+    std::tie(cls_field, inst_field) = label_fields(out);
+    for (std::size_t i = 0; i < out.size(); ++i) out.set(i, *cls_field, cls[i]);
+    if (inst_field && !inst.empty())
+        for (std::size_t i = 0; i < out.size(); ++i) out.set(i, *inst_field, inst[i]);
+    return out;
+}
+
+}  // namespace mapbarber::io

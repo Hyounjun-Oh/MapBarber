@@ -1,0 +1,10 @@
+ply
+format binary_little_endian 1.0
+element vertex 6
+property float x
+property float y
+property float z
+property float intensity
+end_header
+ÑÁàšÂx)BŸj@@\²>B,9B‰‘…AžÍRB´£ƒÁæÚ¸Á
+’@ÄÂOAÈAðoo@S%¦À@ØWAG93Â¶ÈA‰ŠÀzÁ+ªÂéÙyÂ •AÖFB

@@ -1,0 +1,26 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "debug-asan",
+      "displayName": "Debug with ASan + LSan + UBSan (default for development)",
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build/debug-asan",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "MAPBARBER_SANITIZE": "ON" }
+    },
+    {
+      "name": "release",
+      "displayName": "Release (benchmarks, memory measurements)",
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build/release",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "debug-asan", "configurePreset": "debug-asan", "jobs": 8 },
+    { "name": "release", "configurePreset": "release", "jobs": 8 }
+  ],
+  "testPresets": [
+    { "name": "debug-asan", "configurePreset": "debug-asan", "output": { "outputOnFailure": true } }
+  ]
+}

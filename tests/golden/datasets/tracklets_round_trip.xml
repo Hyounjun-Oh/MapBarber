@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<!DOCTYPE boost_serialization>
+<boost_serialization signature="serialization::archive" version="9">
+<tracklets class_id="0" tracking_level="0" version="0">
+	<count>2</count>
+	<item_version>1</item_version>
+	<item class_id="1" tracking_level="0" version="1">
+		<objectType>Misc</objectType>
+		<h>1.000000</h>
+		<w>0.500000</w>
+		<l>0.500000</l>
+		<first_frame>0</first_frame>
+		<poses class_id="2" tracking_level="0" version="0">
+			<count>1</count>
+			<item_version>2</item_version>
+			<item class_id="3" tracking_level="0" version="2">
+				<tx>-3</tx>
+				<ty>4</ty>
+				<tz>-1.5</tz>
+				<rx>0</rx>
+				<ry>0</ry>
+				<rz>1.2</rz>
+				<state>1</state>
+				<occlusion>2</occlusion>
+				<occlusion_kf>0</occlusion_kf>
+				<truncation>99</truncation>
+				<amt_occlusion>0</amt_occlusion>
+				<amt_occlusion_kf>-1</amt_occlusion_kf>
+				<amt_border_l>0</amt_border_l>
+				<amt_border_r>0</amt_border_r>
+				<amt_border_kf>-1</amt_border_kf>
+			</item>
+		</poses>
+		<finished>1</finished>
+	</item>
+	<item>
+		<objectType>Car</objectType>
+		<h>1.500000</h>
+		<w>1.600000</w>
+		<l>4.000000</l>
+		<first_frame>1</first_frame>
+		<poses>
+			<count>2</count>
+			<item_version>2</item_version>
+			<item>
+				<tx>10</tx>
+				<ty>2</ty>
+				<tz>-1.7</tz>
+				<rx>0</rx>
+				<ry>0</ry>
+				<rz>0.0</rz>
+				<state>1</state>
+				<occlusion>0</occlusion>
+				<occlusion_kf>1</occlusion_kf>
+				<truncation>0</truncation>
+				<amt_occlusion>0</amt_occlusion>
+				<amt_occlusion_kf>-1</amt_occlusion_kf>
+				<amt_border_l>0</amt_border_l>
+				<amt_border_r>0</amt_border_r>
+				<amt_border_kf>-1</amt_border_kf>
+			</item>
+			<item>
+				<tx>11</tx>
+				<ty>2</ty>
+				<tz>-1.7</tz>
+				<rx>0</rx>
+				<ry>0</ry>
+				<rz>0.1</rz>
+				<state>1</state>
+				<occlusion>0</occlusion>
+				<occlusion_kf>1</occlusion_kf>
+				<truncation>0</truncation>
+				<amt_occlusion>0</amt_occlusion>
+				<amt_occlusion_kf>-1</amt_occlusion_kf>
+				<amt_border_l>0</amt_border_l>
+				<amt_border_r>0</amt_border_r>
+				<amt_border_kf>-1</amt_border_kf>
+			</item>
+		</poses>
+		<finished>1</finished>
+	</item>
+</tracklets>
+</boost_serialization>
