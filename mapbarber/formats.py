@@ -34,8 +34,9 @@ _RGB = ("red", "green", "blue")
 
 
 def detect(path):
-    """Format name from the file extension, falling back to the file signature; a folder is a set of frames."""
-    if os.path.isdir(path):
+    """Format name from the file extension, falling back to the file signature; a folder is a set of frames
+    (also `folder::part`, one sequence of a dataset folder)."""
+    if os.path.isdir(str(path).partition("::")[0]):
         return FRAMES
     fmt = _EXTENSIONS.get(os.path.splitext(path)[1].lower())
     if fmt or not os.path.isfile(path):

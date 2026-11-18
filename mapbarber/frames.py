@@ -155,6 +155,8 @@ def kitti_calibration(folder=None):
                     calib[f"P{i}"] = cameras[f"P_rect_0{i}"].reshape(3, 4)
             if "R_rect_00" in cameras:
                 calib["R0_rect"] = cameras["R_rect_00"].reshape(3, 3)
+            if "S_rect_02" in cameras:
+                calib["S_rect_02"] = cameras["S_rect_02"][:2]
             imu = read_rigid(os.path.join(base, "calib_imu_to_velo.txt"))
             if imu is not None:
                 calib["Tr_imu_to_velo"] = imu[:3]
@@ -275,6 +277,7 @@ class Sequence:
             self.pose_source = "oxts" if self.poses is not None else None
         self._cache = OrderedDict()
         self.counts = {}
+        self.work_folder, self.title, self.dataset = folder, os.path.basename(folder), None
 
     def use_poses(self, path):
         """Take poses from a file: matched by time when both the poses and the frame names carry one, else in order."""
@@ -301,9 +304,28 @@ class Sequence:
                 return found
         return None
 
-    def kitti_calibration(self):
-        """Camera calibration of the recording in the KITTI object layout (see kitti_calibration())."""
+    def kitti_calibration(self, index=None):
+        """Camera calibration of the recording (or of one frame) in the KITTI object layout (see kitti_calibration())."""
         return kitti_calibration(self.folder)
+
+    def dataset_classes(self):
+        """The class list of the dataset the frames come from, or None."""
+        return None
+
+    def ground_truth(self, index, resolve):
+        """Boxes the dataset itself holds for a frame (sensor frame); `resolve` turns its class names into numbers."""
+        return []
+
+    def kept_rows(self, index):
+        """Rows of the dataset's own label file that are not boxes (KITTI 'DontCare' regions), to write back."""
+        return []
+
+    def image_size(self, index):
+        """(width, height) of the camera image of a frame when the dataset has one, else None."""
+        return None
+
+    def box_path(self, index):
+        return os.path.join(self.work_folder, "boxes", self.names[index] + ".json")
 
     def drop_poses(self):
         """Treat the frames as already sharing one coordinate frame."""
@@ -335,13 +357,13 @@ class Sequence:
 
     @property
     def class_file(self):
-        return os.path.join(self.folder, CLASS_FILE)
+        return os.path.join(self.work_folder, CLASS_FILE)
 
     def label_path(self, index):
         """Where a frame's labels are stored: the dataset's own `labels/` folder for .bin scans, else beside the frame."""
         path = self.paths[index]
         if path.lower().endswith(".bin"):
-            base = os.path.join(self.folder, "labels") if self.scan_folder != self.folder else self.folder
+            base = os.path.join(self.work_folder, "labels") if self.scan_folder != self.work_folder else self.work_folder
             return os.path.join(base, self.names[index] + ".label")
         return formats.label_sidecar(path)
 

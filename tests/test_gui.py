@@ -336,7 +336,8 @@ def test_standard_shortcuts(workbench):
     expected = {"Ctrl+O": "Open…", "Ctrl+S": "Save", "Ctrl+Shift+S": "Save As / Export…", "Ctrl+Z": "Undo",
                 "Ctrl+Shift+Z": "Redo", "Ctrl+Y": "Redo", "Ctrl+W": "Close tab", "Ctrl+Q": "Quit", "Ctrl+Tab": "Next tab",
                 "F1": "Controls", "F11": "Full screen", "Ctrl+0": "Fit to window", "H": "Navigate", "B": "Pen",
-                "L": "Line", "R": "Rectangle", "G": "Fill", "I": "Measure", "[": "Smaller brush", "]": "Larger brush"}
+                "L": "Line", "R": "Rectangle", "G": "Fill", "I": "Measure", "[": "Smaller brush", "]": "Larger brush",
+                "Esc": "Back to Navigate, then deselect"}
     for sequence, label in expected.items():
         assert bound(sequence) == [label], (sequence, bound(sequence))
     window.close_all(ask=False)
@@ -344,7 +345,7 @@ def test_standard_shortcuts(workbench):
     pump()
     for sequence, label in {"V": "Select", "E": "Erase", "Delete": "Delete selection", "Backspace": "Undo last selection step",
                             "Ctrl+A": "Select all visible", "Ctrl+Shift+I": "Invert selection", "Ctrl+D": "Clear selection",
-                            "Escape": "Clear selection", "7": "Top", "1": "Front", "3": "Side", "Home": "Isometric"}.items():
+                            "Escape": "Back to Navigate, then deselect", "7": "Top", "1": "Front", "3": "Side", "Home": "Isometric"}.items():
         assert bound(sequence) == [label], (sequence, bound(sequence))
     assert_unambiguous()
     window.close_all(ask=False)
