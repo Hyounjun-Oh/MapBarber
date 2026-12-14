@@ -673,7 +673,9 @@ class VoxelEditor(VoxelLabeling, Editor):
             touched = self.selected.remove(keys)
         else:
             touched = self.selected.clear() if kind == "replace" else set()
-            keys = keys[self.map.contains(keys)] if len(keys) else keys
+            if len(keys):
+                keys = keys[self.map.contains(keys)]
+                keys = keys[self.shown(unpack(keys))]
             touched |= self.selected.add(keys)
         self.refresh(touched)
         self.status(self.tr("selection_back") + f": {len(self.selected)}")

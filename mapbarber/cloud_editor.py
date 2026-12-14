@@ -611,6 +611,9 @@ class CloudEditor(Labeling, Editor):
             self.view.clear()
         chunks = list(chunks)
         filters = self._filters()
+        if everything and filters is not None and self.selected.any():
+            ids = self.selection  # what is hidden is protected: deleting or labeling the selection must not reach it
+            self.selected[ids[~self.shown(self.cloud.xyz[ids], filters)]] = False
         mode = self._colour_setup() if everything else self._mode
         self._mode = mode
         levels = self._levels(chunks)
@@ -747,12 +750,11 @@ class CloudEditor(Labeling, Editor):
         changed = ids
         if kind == "add":
             self.selected[ids] = False
-        elif kind == "remove":
-            self.selected[ids] = self.cloud.alive[ids]
         else:
-            changed = np.union1d(self.selection, ids)
-            self.selected[:] = False
-            self.selected[ids] = self.cloud.alive[ids]
+            if kind == "replace":
+                changed = np.union1d(self.selection, ids)
+                self.selected[:] = False
+            self.selected[ids] = self.cloud.alive[ids] & self.shown(self.cloud.xyz[ids])
         self.refresh(self.chunks.touched(changed))
         self.status(self.tr("selection_back") + f": {int(self.selected.sum())}")
 
