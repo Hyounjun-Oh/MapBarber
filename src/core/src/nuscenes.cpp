@@ -245,6 +245,13 @@ std::optional<fs::path> NuScenesSequence::point_file(std::size_t index, const st
 
 std::optional<labels::ClassList> NuScenesSequence::dataset_classes() const { return class_list(table("category")); }
 
+bool NuScenesSequence::has_labels(std::size_t index) const {
+    if (Sequence::has_labels(index)) return true;
+    for (const char* kind : {"panoptic", "lidarseg"})
+        if (const auto file = point_file(index, kind); file && is_file(*file)) return true;
+    return false;
+}
+
 io::Labels NuScenesSequence::labels(std::size_t index) const {
     const std::size_t count = load(index).size();
     if (is_file(label_path(index))) return io::read_label_file(label_path(index), count);

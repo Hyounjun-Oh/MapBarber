@@ -13,6 +13,7 @@
 #include "mapbarber/io/npy.hpp"
 #include "mapbarber/io/safe_write.hpp"
 #include "mapbarber/io/text.hpp"
+#include "mapbarber/io/zip.hpp"
 
 namespace mapbarber::io {
 
@@ -47,7 +48,19 @@ Labels read_label_file(const std::filesystem::path& path, std::optional<std::siz
             out.inst[i] = packed >> 16;
         }
     } else if (name.ends_with(".npz")) {
-        throw std::runtime_error(".labels.npz sidecars are not supported by the C++ port yet: " + path.string());
+        const auto names = zip_names(path);
+        const auto has = [&](const char* wanted) { return std::find(names.begin(), names.end(), std::string(wanted) + ".npy") != names.end(); };
+        if (names.empty()) throw std::runtime_error(path.string() + ": an empty archive");
+        const auto cls = read_npz(path, has("cls") ? "cls" : names.front().substr(0, names.front().rfind(".npy")));
+        n = cls.count();
+        out.cls = memory::Buffer<std::uint16_t>::uninitialized(n, memory::Category::Labels);
+        for (std::size_t i = 0; i < n; ++i) out.cls[i] = as_u16(cls.value(i));
+        out.inst = memory::Buffer<std::uint32_t>::zeros(n, memory::Category::Labels);
+        if (has("inst")) {
+            const auto inst = read_npz(path, "inst");
+            if (inst.count() != n) throw std::runtime_error(path.string() + ": classes and objects of different lengths");
+            for (std::size_t i = 0; i < n; ++i) out.inst[i] = static_cast<std::uint32_t>(inst.value(i));
+        }
     } else {
         std::vector<double> values;
         if (name.ends_with(".npy")) {
@@ -73,8 +86,11 @@ Labels read_label_file(const std::filesystem::path& path, std::optional<std::siz
 
 void write_label_file(const std::filesystem::path& path, std::span<const std::uint16_t> cls,
                       std::span<const std::uint32_t> inst) {
-    if (!lower(path.filename().string()).ends_with(".label"))
-        throw std::runtime_error("only SemanticKITTI .label files are written by the C++ port yet: " + path.string());
+    if (!lower(path.filename().string()).ends_with(".label")) {  // a MapBarber sidecar archive
+        auto none = memory::Buffer<std::uint32_t>::zeros(inst.empty() ? cls.size() : 0, memory::Category::Scratch);
+        write_npz_compressed(path, {{"cls", {cls.size()}, Scalar::U2, cls.data()}, {"inst", {cls.size()}, Scalar::U4, inst.empty() ? none.data() : inst.data()}});
+        return;
+    }
     write_replacing(path, [&](std::ostream& out) {
         std::vector<std::uint32_t> packed(cls.size());
         for (std::size_t i = 0; i < cls.size(); ++i)

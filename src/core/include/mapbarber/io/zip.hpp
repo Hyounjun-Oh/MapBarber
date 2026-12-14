@@ -28,7 +28,15 @@ void write_zip_deflated(std::ostream& out, const std::vector<ZipEntry>& entries)
 
 // numpy.load(path)[name] for a .npz archive.
 NpyArray read_npz(const std::filesystem::path& path, std::string_view name, memory::Category category = memory::Category::Scratch);
-// numpy.savez_compressed(path, name=array) for one C-ordered array.
+struct NpzArray {
+    std::string name;
+    std::vector<std::size_t> shape;
+    Scalar type;
+    const void* values;
+};
+// numpy.savez_compressed(path, name=array, ...) for C-ordered arrays.
+void write_npz_compressed(const std::filesystem::path& path, const std::vector<NpzArray>& arrays);
+// The same for one array.
 void write_npz_compressed(const std::filesystem::path& path, const std::string& name, std::span<const std::size_t> shape,
                           Scalar type, const void* values);
 

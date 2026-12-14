@@ -39,11 +39,15 @@ KdTree& KdTree::operator=(KdTree&&) noexcept = default;
 std::size_t KdTree::nearest(const double* query, std::size_t k, std::uint32_t* index, double* distance, double upper_bound) const {
     k = std::min(k, size());
     if (k == 0) return 0;
-    std::vector<std::uint32_t> found(k);
-    std::vector<double> squared(k);
-    const std::size_t got = upper_bound >= 0
-        ? impl_->index.rknnSearch(query, k, found.data(), squared.data(), upper_bound * upper_bound)
-        : impl_->index.knnSearch(query, k, found.data(), squared.data());
+    constexpr std::size_t kFew = 32;  // the usual small k needs no heap
+    std::uint32_t few_found[kFew];
+    double few_squared[kFew];
+    std::vector<std::uint32_t> many_found(k > kFew ? k : 0);
+    std::vector<double> many_squared(k > kFew ? k : 0);
+    std::uint32_t* found = k > kFew ? many_found.data() : few_found;
+    double* squared = k > kFew ? many_squared.data() : few_squared;
+    const std::size_t got = upper_bound >= 0 ? impl_->index.rknnSearch(query, k, found, squared, upper_bound * upper_bound)
+                                             : impl_->index.knnSearch(query, k, found, squared);
     std::size_t kept = 0;
     for (std::size_t i = 0; i < got; ++i) {
         const double d = std::sqrt(squared[i]);

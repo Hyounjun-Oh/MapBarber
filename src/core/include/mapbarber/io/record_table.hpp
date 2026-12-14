@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "mapbarber/io/scalar.hpp"
+#include "mapbarber/memory/bitset.hpp"
 #include "mapbarber/memory/buffer.hpp"
 
 namespace mapbarber::io {
@@ -40,6 +41,11 @@ public:
     RecordTable(RecordTable&&) noexcept = default;
     RecordTable& operator=(RecordTable&&) noexcept = default;
     RecordTable clone() const;
+    // The rows given, in that order, with every field.
+    RecordTable take(std::span<const std::uint32_t> rows) const;
+    // Row k comes from the next row of `first` where `from_first` is set, else from the next of `second`; throws
+    // std::runtime_error when their fields or sizes do not fit.
+    static RecordTable woven(const memory::BitSet& from_first, const RecordTable& first, const RecordTable& second);
 
     std::size_t size() const noexcept { return rows_; }
     std::size_t record_size() const noexcept { return record_size_; }

@@ -48,6 +48,7 @@ public:
     std::vector<labels::Box> ground_truth(std::size_t index, labels::Resolver& resolve) const override;
     // The work folder's label file, else panoptic (class and instance), else lidarseg, else none.
     io::Labels labels(std::size_t index) const override;
+    bool has_labels(std::size_t index) const override;
 
     const std::filesystem::path& root() const noexcept { return root_; }
     const std::string& version() const noexcept { return version_; }

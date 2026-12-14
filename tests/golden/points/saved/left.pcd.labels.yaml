@@ -1,0 +1,11 @@
+# MapBarber label classes
+classes:
+  - {id: 1, name: "floor", color: [44, 83, 178], role: free, soft: false}
+  - {id: 2, name: "wall", color: [127, 210, 10], role: obstacle, soft: false}
+  - {id: 3, name: "ceiling", color: [242, 109, 225], role: ignore, soft: false}
+  - {id: 4, name: "door", color: [44, 178, 156], role: obstacle, soft: false}
+  - {id: 5, name: "furniture", color: [210, 118, 10], role: obstacle, soft: false}
+  - {id: 6, name: "machine", color: [142, 109, 242], role: obstacle, soft: false}
+  - {id: 7, name: "person", color: [50, 178, 44], role: ignore, soft: true}
+  - {id: 8, name: "moving object", color: [210, 10, 77], role: ignore, soft: false}
+  - {id: 9, name: "noise", color: [109, 192, 242], role: ignore, soft: false}

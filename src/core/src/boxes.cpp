@@ -17,6 +17,15 @@ std::array<std::array<double, 3>, 8> corners(const Box& box) {
     return out;
 }
 
+Box moved(Box box, const Eigen::Matrix4d& pose) {
+    const Eigen::Matrix3d turn = pose.block<3, 3>(0, 0);
+    const Eigen::Vector3d centre = turn * Eigen::Vector3d(box.center[0], box.center[1], box.center[2]) + pose.block<3, 1>(0, 3);
+    const Eigen::Vector3d heading = turn * Eigen::Vector3d(std::cos(box.yaw), std::sin(box.yaw), 0.0);
+    box.center = {centre[0], centre[1], centre[2]};
+    box.yaw = std::atan2(heading[1], heading[0]);
+    return box;
+}
+
 Eigen::Matrix3d quaternion_matrix(double w, double x, double y, double z) {
     double norm = std::sqrt(w * w + x * x + y * y + z * z);
     if (norm == 0) norm = 1.0;

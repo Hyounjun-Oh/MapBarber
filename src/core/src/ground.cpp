@@ -77,21 +77,27 @@ std::vector<std::size_t> nearest_known(const std::vector<bool>& known, std::size
     return out;
 }
 
-// scipy.ndimage.median_filter(size=7, mode="nearest")
-Grid median7(const Grid& in) {
-    Grid out = in;
-    std::vector<double> window(49);
-    for (std::size_t r = 0; r < in.rows; ++r)
-        for (std::size_t c = 0; c < in.columns; ++c) {
-            std::size_t n = 0;
-            for (int dr = -3; dr <= 3; ++dr)
-                for (int dc = -3; dc <= 3; ++dc) {
-                    const auto rr = static_cast<std::size_t>(std::clamp<std::ptrdiff_t>(static_cast<std::ptrdiff_t>(r) + dr, 0, static_cast<std::ptrdiff_t>(in.rows) - 1));
-                    const auto cc = static_cast<std::size_t>(std::clamp<std::ptrdiff_t>(static_cast<std::ptrdiff_t>(c) + dc, 0, static_cast<std::ptrdiff_t>(in.columns) - 1));
-                    window[n++] = in.at(rr, cc);
-                }
-            std::nth_element(window.begin(), window.begin() + 24, window.end());
-            out.at(r, c) = window[24];
+// Known cells far below the cells around them: height < median of the 7 x 7 cells (scipy's median_filter, edges
+// repeated) - `depth`. The median itself is not needed: it lies that far above exactly when at least 25 of the 49
+// cells do.
+std::vector<bool> pits_of(const Grid& filled, const std::vector<bool>& known, double depth) {
+    const std::size_t wide = filled.columns + 6;
+    std::vector<double> padded((filled.rows + 6) * wide);
+    for (std::size_t r = 0; r < filled.rows + 6; ++r) {
+        const std::size_t from = std::min(r < 3 ? 0 : r - 3, filled.rows - 1);
+        for (std::size_t c = 0; c < wide; ++c) padded[r * wide + c] = filled.at(from, std::min(c < 3 ? 0 : c - 3, filled.columns - 1));
+    }
+    std::vector<bool> out(known.size(), false);
+    for (std::size_t r = 0; r < filled.rows; ++r)
+        for (std::size_t c = 0; c < filled.columns; ++c) {
+            if (!known[r * filled.columns + c]) continue;
+            const double height = filled.at(r, c);
+            int above = 0;
+            for (std::size_t dr = 0; dr < 7; ++dr) {
+                const double* row = &padded[(r + dr) * wide + c];
+                for (std::size_t dc = 0; dc < 7; ++dc) above += height < row[dc] - depth;
+            }
+            out[r * filled.columns + c] = above >= 25;
         }
     return out;
 }
@@ -120,26 +126,29 @@ Surface surface_of(Xyz xyz, std::span<const std::int64_t> members, double cell, 
     }
     if (shape[0] * shape[1] > 60'000'000) throw std::runtime_error("the cloud spreads too far for this cell size; use larger cells");
     for (auto& f : flat) f = (f >> 32) * shape[1] + (f & 0xFFFFFFFF);
-    std::vector<std::size_t> order(members.size());
-    std::iota(order.begin(), order.end(), 0);
-    std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {  // np.lexsort((z, flat))
-        if (flat[a] != flat[b]) return flat[a] < flat[b];
-        return xyz[3 * members[a] + 2] < xyz[3 * members[b] + 2];
-    });
     Grid height{static_cast<std::size_t>(shape[0]), static_cast<std::size_t>(shape[1]),
                 std::vector<double>(static_cast<std::size_t>(shape[0] * shape[1]), NAN)};
     std::vector<bool> known(height.value.size(), false);
-    for (std::size_t start = 0; start < order.size();) {
-        std::size_t end = start;
-        while (end < order.size() && flat[order[end]] == flat[order[start]]) ++end;
-        const std::size_t n = end - start;
-        if (n >= least) {
-            const std::size_t pick = order[start + static_cast<std::size_t>(std::floor(static_cast<double>(n) * low_share))];
-            height.value[static_cast<std::size_t>(flat[order[start]])] = xyz[3 * members[pick] + 2];
-            known[static_cast<std::size_t>(flat[order[start]])] = true;
-        }
-        start = end;
+    // The heights of each cell side by side; of each, only the one at the low share is wanted, so nothing is sorted.
+    std::vector<std::uint32_t> from(height.value.size() + 1, 0);
+    for (const auto f : flat) ++from[static_cast<std::size_t>(f) + 1];
+    for (std::size_t c = 1; c < from.size(); ++c) from[c] += from[c - 1];
+    std::vector<double> z(members.size());
+    {
+        std::vector<std::uint32_t> next(from.begin(), from.end() - 1);
+        for (std::size_t i = 0; i < members.size(); ++i) z[next[static_cast<std::size_t>(flat[i])]++] = xyz[3 * members[i] + 2];
     }
+    const auto cells = static_cast<std::ptrdiff_t>(height.value.size());
+#pragma omp parallel for schedule(dynamic, 1024)
+    for (std::ptrdiff_t c = 0; c < cells; ++c) {
+        const auto k = static_cast<std::size_t>(c);
+        const std::size_t n = from[k + 1] - from[k];
+        if (!n || n < least) continue;
+        const auto first = z.begin() + from[k], wanted = first + static_cast<std::ptrdiff_t>(std::floor(static_cast<double>(n) * low_share));
+        std::nth_element(first, wanted, z.begin() + from[k + 1]);
+        height.value[k] = *wanted;
+    }
+    for (std::size_t k = 0; k < height.value.size(); ++k) known[k] = from[k + 1] > from[k] && from[k + 1] - from[k] >= least;
     if (std::none_of(known.begin(), known.end(), [](bool k) { return k; })) return out;
     const double rise = std::tan(slope * kDegree) * cell;
     auto filled = [&]() {
@@ -149,37 +158,50 @@ Surface surface_of(Xyz xyz, std::span<const std::int64_t> members, double cell, 
         return out_grid;
     };
     for (int round = 0; round < 3; ++round) {
-        const Grid around = median7(filled());
-        std::size_t pits = 0, known_count = 0;
-        std::vector<bool> pit(known.size(), false);
-        for (std::size_t i = 0; i < known.size(); ++i) {
-            known_count += known[i];
-            if (known[i] && height.value[i] < around.value[i] - (3 * rise + pit_depth)) pit[i] = true, ++pits;
-        }
-        if (pits == 0 || pits == known_count) break;
+        const auto pit = pits_of(filled(), known, 3 * rise + pit_depth);
+        const auto pits = std::count(pit.begin(), pit.end(), true);
+        if (pits == 0 || pits == std::count(known.begin(), known.end(), true)) break;
         for (std::size_t i = 0; i < known.size(); ++i)
             if (pit[i]) height.value[i] = NAN, known[i] = false;
     }
     Grid level = filled();
+    // No cell may stand higher than a neighbour plus the rise: every round lowers all cells at once from the round
+    // before, until nothing changes. A rim of infinity stands for "no neighbour" (the repeated edge Python pads with
+    // never lowers a cell), and only rows beside one that changed can change again.
     const double diagonal = rise * std::sqrt(2.0);
-    const std::size_t rounds = static_cast<std::size_t>(std::max(shape[0], shape[1])) + 2;
+    const std::size_t rows = level.rows, columns = level.columns, wide = columns + 2;
+    const std::size_t rounds = std::max(rows, columns) + 2;
+    std::vector<double> before((rows + 2) * wide, INFINITY);
+    for (std::size_t r = 0; r < rows; ++r)
+        std::copy_n(&level.value[r * columns], columns, &before[(r + 1) * wide + 1]);
+    std::vector<double> after = before;
+    std::vector<char> changed(rows + 2, 0), next(rows + 2, 0);
+    std::fill_n(changed.begin() + 1, rows, 1);
     for (std::size_t round = 0; round < rounds; ++round) {
-        Grid lowest = level;
-        for (std::size_t r = 0; r < level.rows; ++r)
-            for (std::size_t c = 0; c < level.columns; ++c) {
-                double best = level.at(r, c);
-                for (int dx = -1; dx <= 1; ++dx)
-                    for (int dy = -1; dy <= 1; ++dy) {
-                        if (!dx && !dy) continue;
-                        const auto rr = static_cast<std::size_t>(std::clamp<std::ptrdiff_t>(static_cast<std::ptrdiff_t>(r) + dx, 0, static_cast<std::ptrdiff_t>(level.rows) - 1));
-                        const auto cc = static_cast<std::size_t>(std::clamp<std::ptrdiff_t>(static_cast<std::ptrdiff_t>(c) + dy, 0, static_cast<std::ptrdiff_t>(level.columns) - 1));
-                        best = std::min(best, level.at(rr, cc) + (dx && dy ? diagonal : rise));
-                    }
-                lowest.at(r, c) = best;
+        bool any = false;
+        for (std::size_t r = 1; r <= rows; ++r) {
+            const double *mid = &before[r * wide], *up = mid - wide, *down = mid + wide;
+            double* to = &after[r * wide];
+            next[r] = 0;
+            if (!changed[r - 1] && !changed[r] && !changed[r + 1]) {
+                std::copy_n(mid, wide, to);
+                continue;
             }
-        if (lowest.value == level.value) break;
-        level = std::move(lowest);
+            bool lower = false;
+            for (std::size_t c = 1; c <= columns; ++c) {
+                const double straight = std::min(std::min(up[c], down[c]), std::min(mid[c - 1], mid[c + 1])) + rise;
+                const double across = std::min(std::min(up[c - 1], up[c + 1]), std::min(down[c - 1], down[c + 1])) + diagonal;
+                const double best = std::min(mid[c], std::min(straight, across));
+                lower |= best < mid[c];
+                to[c] = best;
+            }
+            next[r] = lower, any |= lower;
+        }
+        if (!any) break;
+        before.swap(after);
+        changed.swap(next);
     }
+    for (std::size_t r = 0; r < rows; ++r) std::copy_n(&before[(r + 1) * wide + 1], columns, &level.value[r * columns]);
     out.height = std::move(level);
     return out;
 }
@@ -211,7 +233,14 @@ std::vector<double> height_above_ground(Xyz xyz, const GroundSettings& settings)
     std::vector<bool> keep(n, true);
     if (first.height) {
         const double margin = 2 * settings.tolerance + std::tan(settings.slope * kDegree) * coarse;
-        for (std::size_t p = 0; p < n; ++p) keep[p] = xyz[3 * p + 2] >= level_at(first, xyz[3 * p], xyz[3 * p + 1]) - margin;
+        const auto all_points = static_cast<std::ptrdiff_t>(n);
+        std::vector<char> above(n);
+#pragma omp parallel for schedule(static)
+        for (std::ptrdiff_t k = 0; k < all_points; ++k) {
+            const auto p = static_cast<std::size_t>(k);
+            above[p] = xyz[3 * p + 2] >= level_at(first, xyz[3 * p], xyz[3 * p + 1]) - margin;
+        }
+        for (std::size_t p = 0; p < n; ++p) keep[p] = above[p] != 0;
     }
     Indices kept;
     for (std::size_t p = 0; p < n; ++p)
@@ -219,7 +248,10 @@ std::vector<double> height_above_ground(Xyz xyz, const GroundSettings& settings)
     const Surface fine = surface_of(xyz, kept, settings.cell, settings.slope, settings.low_share, 1, 2 * settings.tolerance);
     if (!fine.height) return out;
     const double below = -2 * settings.tolerance - std::tan(settings.slope * kDegree) * settings.cell;
-    for (std::size_t p = 0; p < n; ++p) {
+    const auto every = static_cast<std::ptrdiff_t>(n);
+#pragma omp parallel for schedule(static)
+    for (std::ptrdiff_t k = 0; k < every; ++k) {
+        const auto p = static_cast<std::size_t>(k);
         if (!keep[p]) continue;
         const double offset = xyz[3 * p + 2] - level_at(fine, xyz[3 * p], xyz[3 * p + 1]);
         if (offset >= below) out[p] = offset;
@@ -234,21 +266,31 @@ std::vector<bool> ground(Xyz xyz, const GroundSettings& settings) {
     return out;
 }
 
-Indices smart_pick_object(Xyz xyz, std::size_t seed, const SmartSettings& settings) {
+Indices smart_pick_object(Xyz xyz, std::size_t seed, const SmartSettings& settings, const std::vector<bool>& usable,
+                          std::span<const std::size_t> groups) {
     const std::size_t n = count(xyz);
-    Indices part(n), low;
-    std::iota(part.begin(), part.end(), 0);
+    const auto may = [&](std::size_t p) { return usable.empty() || usable[p]; };
+    Indices part, low;
+    for (std::size_t p = 0; p < n; ++p)
+        if (may(p)) part.push_back(static_cast<std::int64_t>(p));
     if (settings.clearance > 0) {
         try {
-            const auto height = height_above_ground(xyz, {settings.cell, settings.slope, settings.clearance, 0.05});
+            std::vector<double> height;
+            for (std::size_t from = 0; from < n;) {
+                std::size_t to = groups.empty() ? n : from;
+                while (to < n && groups[to] == groups[from]) ++to;
+                const auto some = height_above_ground(xyz.subspan(3 * from, 3 * (to - from)), {settings.cell, settings.slope, settings.clearance, 0.05});
+                height.insert(height.end(), some.begin(), some.end());
+                from = to;
+            }
             std::vector<bool> flat(n);
             for (std::size_t p = 0; p < n; ++p) flat[p] = std::isfinite(height[p]) && height[p] <= settings.clearance;
             part.clear();
             for (std::size_t p = 0; p < n; ++p)
-                if (flat[p] == flat[seed]) part.push_back(static_cast<std::int64_t>(p));
+                if (flat[p] == flat[seed] && may(p)) part.push_back(static_cast<std::int64_t>(p));
             if (!flat[seed])
                 for (std::size_t p = 0; p < n; ++p)
-                    if (flat[p] && height[p] > settings.clearance / 3.0) low.push_back(static_cast<std::int64_t>(p));
+                    if (flat[p] && may(p) && height[p] > settings.clearance / 3.0) low.push_back(static_cast<std::int64_t>(p));
         } catch (const std::runtime_error&) {
             // a cloud too wide for the ground grid: pick without it, as the Python version does
         }

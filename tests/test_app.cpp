@@ -1,0 +1,1049 @@
+// The window itself: real mouse and key events, and what ends up in which pixel. Needs a display with OpenGL 3.3 (a
+// private Xvfb will do): ctest runs it only when DISPLAY is set.
+#include <QApplication>
+#include <QComboBox>
+#include <QFile>
+#include <QImage>
+#include <QDir>
+#include <QStandardPaths>
+#include <QStatusBar>
+#include <QSurfaceFormat>
+#include <QTest>
+#include <QTreeWidget>
+#include <QWheelEvent>
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
+
+#include "main_window.hpp"
+#include "mapbarber/io/cloud_io.hpp"
+#include "mapbarber/memory/ledger.hpp"
+
+namespace fs = std::filesystem;
+using namespace mapbarber;
+using app::Colour;
+
+namespace {
+const fs::path kStreet = fs::path(MAPBARBER_GOLDEN_DIR) / "tracking" / "street";
+
+void settle(app::MainWindow& window) {
+    const auto loading = [&] { return window.page() && window.page()->loading(); };
+    QApplication::setActiveWindow(&window);  // a bare X server has no window manager to do it
+    for (int i = 0; i < 400 && (i < 5 || loading()); ++i) QTest::qWait(10);
+}
+
+// The colour drawn where a world point should be.
+QColor at(app::MainWindow& window, const Eigen::Vector3d& world) {
+    auto& view = *window.viewport();
+    const auto pixel = view.camera().project(world, view.width(), view.height());
+    REQUIRE(pixel);
+    const QImage image = view.grabFramebuffer();
+    const double ratio = static_cast<double>(image.width()) / view.width();
+    return image.pixelColor(static_cast<int>((*pixel)[0] * ratio), static_cast<int>((*pixel)[1] * ratio));
+}
+bool background(const QColor& c) { return c.red() < 40 && c.green() < 40 && c.blue() < 45; }
+
+void drag(QWidget& widget, QPoint from, QPoint to, Qt::MouseButton button) {
+    QTest::mousePress(&widget, button, Qt::NoModifier, from);
+    for (int k = 1; k <= 4; ++k) {
+        const QPointF p = from + (to - from) * k / 4.0;
+        QMouseEvent move(QEvent::MouseMove, p, widget.mapToGlobal(p), Qt::NoButton, button, Qt::NoModifier);
+        QApplication::sendEvent(&widget, &move);
+    }
+    QTest::mouseRelease(&widget, button, Qt::NoModifier, to);
+}
+}  // namespace
+
+TEST_CASE("points are drawn where the camera says, in their colours, and hidden with their class") {
+    const fs::path file = fs::temp_directory_path() / "mapbarber_pixels.pcd";
+    std::ofstream(file) << "VERSION 0.7\nFIELDS x y z rgb label\nSIZE 4 4 4 4 4\nTYPE F F F U U\nCOUNT 1 1 1 1 1\nWIDTH 3\nHEIGHT 1\n"
+                           "VIEWPOINT 0 0 0 1 0 0 0\nPOINTS 3\nDATA ascii\n0 0 0 16711680 1\n10 0 0 65280 2\n0 10 0 255 3\n";
+    app::MainWindow window("en");
+    window.resize(1300, 800), window.set_unattended(true), window.show();
+    REQUIRE(window.open(QString::fromStdString(file.string())));
+    window.page()->look("top"), settle(window);
+    const Eigen::Vector3d red(0, 0, 0), green(10, 0, 0), blue(0, 10, 0);
+    window.cloud()->set_colour(Colour::Rgb);
+    window.cloud()->panel().size->setValue(12);  // the axes start at the red point: look at the other two
+    CHECK(at(window, green).green() > 180);
+    CHECK(at(window, green).red() < 40);
+    CHECK(at(window, blue).blue() > 180);
+    CHECK(background(at(window, {7, 7, 0})));
+    window.cloud()->set_colour(Colour::Height);
+    CHECK(at(window, blue).isValid());
+    window.cloud()->set_colour(Colour::Class);
+    const auto rgb = window.cloud()->document()->classes().rgb(2);
+    const QColor drawn = at(window, green);
+    CHECK((std::abs(drawn.red() - rgb[0]) < 30 && std::abs(drawn.green() - rgb[1]) < 30 && std::abs(drawn.blue() - rgb[2]) < 30));
+    auto* classes = window.cloud()->panel().classes;
+    for (int row = 0; row < classes->topLevelItemCount(); ++row)
+        if (classes->topLevelItem(row)->data(0, Qt::UserRole).toInt() == 2) classes->topLevelItem(row)->setCheckState(app::Panel::kShown, Qt::Unchecked);
+    CHECK(background(at(window, green)));
+    CHECK_FALSE(background(at(window, blue)));
+    fs::remove(file);
+}
+
+TEST_CASE("the mouse turns, moves and zooms the view") {
+    app::MainWindow window("en");
+    window.resize(1300, 800), window.set_unattended(true), window.show();
+    REQUIRE(window.open(QString::fromStdString(kStreet.string())));
+    settle(window);
+    auto& view = *window.viewport();
+    auto& camera = view.camera();
+    const Eigen::Vector3d focus = camera.focus(), eye = camera.eye();
+    const double far = camera.distance();
+    drag(view, {300, 300}, {400, 330}, Qt::LeftButton);
+    CHECK((camera.focus() - focus).norm() < 1e-9);
+    CHECK((camera.eye() - eye).norm() > 1.0);
+    CHECK(std::abs(camera.distance() - far) < 1e-6);
+    const Eigen::Vector3d there = camera.focus();
+    const auto before = *camera.project(there, view.width(), view.height());
+    drag(view, {300, 300}, {360, 280}, Qt::MiddleButton);
+    const auto after = *camera.project(there, view.width(), view.height());
+    CHECK((std::abs(after[0] - before[0] - 60) < 1 && std::abs(after[1] - before[1] + 20) < 1));  // the scene follows the hand
+    QWheelEvent wheel(QPointF(300, 300), view.mapToGlobal(QPointF(300, 300)), {}, {0, 120}, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+    QApplication::sendEvent(&view, &wheel);
+    CHECK(camera.distance() < far * 0.9);
+    QTest::keyClick(&window, Qt::Key_7);
+    CHECK(camera.forward()[2] < -0.999);
+    settle(window);
+    CHECK(window.last_error().isEmpty());
+}
+
+TEST_CASE("frames, anchors, languages and other documents") {
+    const auto held = memory::Ledger::instance().total();
+    const auto graphics = app::gpu_bytes();
+    {
+        app::MainWindow window("ko");
+        window.resize(1300, 800), window.set_unattended(true), window.show();
+        REQUIRE(window.open(QString::fromStdString(kStreet.string())));
+        settle(window);
+        auto& view = *window.viewport();
+        CHECK(view.total() == 10809);
+        window.cloud()->show_range(2, 5), settle(window);
+        CHECK(view.total() > 40000);
+        CHECK(view.drawn() == view.total());
+        QTest::keyClick(&window, Qt::Key_Period);  // one frame on
+        auto* slider = window.findChild<app::FrameRange*>();
+        QTest::keyClick(slider, Qt::Key_Right);    // the whole range on: 3-6 to 7-10
+        settle(window);
+        const auto labels = window.findChildren<QLabel*>();
+        CHECK(std::any_of(labels.begin(), labels.end(), [](QLabel* l) { return l->text().startsWith("000007 … 000010"); }));
+        // fixed to the sensor, the view moves with it
+        auto* bar = window.findChild<app::TimelineBar*>();
+        bar->findChild<QComboBox*>()->setCurrentIndex(1);
+        const Eigen::Vector3d sensor = window.cloud()->document()->pose(7).block<3, 1>(0, 3);
+        const auto before = *view.camera().project(sensor, view.width(), view.height());
+        window.cloud()->show_range(12, 12);
+        const auto after = *view.camera().project(window.cloud()->document()->pose(12).block<3, 1>(0, 3), view.width(), view.height());
+        CHECK((after - before).norm() < 1e-6);
+        settle(window);
+        // texts follow the language
+        for (auto* action : window.findChildren<QAction*>())
+            if (action->text() == "Deutsch") action->trigger();
+        settle(window);
+        CHECK(window.findChild<QDockWidget*>()->windowTitle() == app::Translator("de")("labels"));
+        CHECK(window.cloud()->panel().apply->text() == app::Translator("de")("label_assign"));
+        // another document gets a tab of its own; a bad one changes nothing
+        const std::size_t shown_before = view.total();
+        REQUIRE(window.open(QString::fromStdString((fs::path(MAPBARBER_GOLDEN_DIR) / "nuscenes" / "nuscenes::v1.0-mini/scene-0103").string())));
+        settle(window);
+        CHECK(window.pages().size() == 2);
+        CHECK(window.viewport() != &view);
+        CHECK(window.viewport()->total() == 300);
+        CHECK_FALSE(window.open("/nowhere/at all.pcd"));
+        CHECK_FALSE(window.last_error().isEmpty());
+        CHECK(window.pages().size() == 2);
+        CHECK(window.viewport()->total() == 300);
+        REQUIRE(window.open(QString::fromStdString((kStreet / "." ).lexically_normal().string())));  // open already: its tab comes up
+        CHECK(window.pages().size() == 2);
+        CHECK(window.viewport() == &view);
+        CHECK(view.total() == shown_before);
+        QTest::keyClick(&window, Qt::Key_W, Qt::ControlModifier);
+        CHECK(window.pages().size() == 1);
+        CHECK(window.viewport()->total() == 300);
+    }
+    CHECK(memory::Ledger::instance().total() == held);
+    CHECK(app::gpu_bytes() == graphics);  // the graphics card has everything back
+}
+
+TEST_CASE("a labeling session with mouse and keys: brush, rectangle, smart pick, boxes, tracking, undo, saving") {
+    const fs::path folder = fs::temp_directory_path() / "mapbarber_app_session";
+    fs::remove_all(folder);
+    fs::copy(kStreet, folder, fs::copy_options::recursive);
+    const auto held = memory::Ledger::instance().total();
+    std::vector<std::uint32_t> saved;
+    std::size_t boxes_saved = 0;
+    {
+        app::MainWindow window("en");
+        window.resize(1300, 800), window.set_unattended(true), window.show();
+        CHECK(window.page() == nullptr);  // nothing is open yet: nothing to copy, and nothing may be deleted then
+        window.write_recovery();
+        CHECK(fs::exists(fs::current_path()));
+        REQUIRE(window.open(QString::fromStdString(folder.string())));
+        settle(window);
+        auto& view = *window.viewport();
+        auto& editor = *window.cloud()->editor();
+        const auto pixel = [&](const Eigen::Vector3d& world) {
+            const auto at = *view.camera().project(world, view.width(), view.height());
+            return QPoint(static_cast<int>(std::lround(at[0])), static_cast<int>(std::lround(at[1])));
+        };
+        const auto labeled = [&](std::uint16_t number) { return session::count(editor.with_class(number)); };
+        // a point of the wall in front, seen from the side
+        view.focus({8, 6.5, 0.5}, {14, 7.2, 3}), settle(window);
+        view.camera().place({11, -2, 3}, {11, 7, 1.5}, {0, 0, 1}), view.update(), settle(window);
+        const auto wall = editor.within({12.5, 7.0, 2.0}, 0.6);
+        REQUIRE(session::count(wall) > 3);
+        const Eigen::Vector3d spot = window.cloud()->document()->frame(0).world(wall[0].ids[0]);
+
+        // the brush: key B, class chosen, a click labels what lies within its radius
+        QTest::keyClick(&window, Qt::Key_B);
+        CHECK(view.tool() == app::Tool::Label);
+        window.cloud()->set_active(3);
+        auto* radius = &window.cloud()->radius();
+        radius->setValue(0.5);
+        const auto picked = view.pick(pixel(spot));
+        REQUIRE(picked);
+        const Eigen::Vector3d centre = window.cloud()->document()->frame(picked->frame).world(picked->point);
+        CHECK((centre - spot).norm() < 0.4);
+        const std::size_t would = session::count(editor.writable(editor.within(centre, 0.5)));
+        REQUIRE(would > 0);
+        QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, pixel(spot));
+        CHECK(labeled(3) == would);
+        CHECK(window.windowTitle().startsWith("● "));
+        settle(window);
+        // painted with Ctrl held: one undo step for the whole stroke
+        QTest::mousePress(&view, Qt::LeftButton, Qt::ControlModifier, pixel(spot));
+        for (int k = 1; k <= 6; ++k) {
+            const QPointF p = pixel(spot + Eigen::Vector3d(-0.5 * k, 0, 0));
+            QMouseEvent move(QEvent::MouseMove, p, view.mapToGlobal(p), Qt::NoButton, Qt::LeftButton, Qt::ControlModifier);
+            QApplication::sendEvent(&view, &move);
+        }
+        QTest::mouseRelease(&view, Qt::LeftButton, Qt::ControlModifier, pixel(spot + Eigen::Vector3d(-3, 0, 0)));
+        CHECK(labeled(3) > would);
+        QTest::keyClick(&window, Qt::Key_Z, Qt::ControlModifier);
+        CHECK(labeled(3) == would);
+        QTest::keyClick(&window, Qt::Key_Z, Qt::ControlModifier);
+        CHECK(labeled(3) == 0);
+        CHECK_FALSE(window.windowTitle().startsWith("● "));  // back at what is on disk
+        QTest::keyClick(&window, Qt::Key_Y, Qt::ControlModifier);
+        CHECK(labeled(3) == would);
+
+        // a rectangle selects, the selection is drawn pink, Enter labels it
+        QTest::keyClick(&window, Qt::Key_V);
+        const QPoint from = pixel({9.0, 7.0, 3.5}), to = pixel({11.5, 7.0, 1.2});
+        QTest::mousePress(&view, Qt::LeftButton, Qt::ShiftModifier, from);
+        QTest::mouseMove(&view, to);
+        QTest::mouseRelease(&view, Qt::LeftButton, Qt::ShiftModifier, to);
+        const std::size_t selected = editor.selected();
+        REQUIRE(selected > 20);
+        settle(window);
+        std::optional<Eigen::Vector3d> inside;
+        const auto now_selected = editor.selection();
+        for (const auto p : now_selected[0].ids)
+            if (const auto seen = view.pick(pixel(window.cloud()->document()->frame(0).world(p))); seen && seen->point == p) { inside = window.cloud()->document()->frame(0).world(p); break; }
+        REQUIRE(inside);
+        const QColor pink = at(window, *inside);
+        CHECK((pink.red() > 150 && pink.green() < 110 && pink.blue() > 110));
+        window.cloud()->set_active(6);
+        QTest::keyClick(&window, Qt::Key_Return);
+        CHECK(editor.selected() == 0);
+        CHECK(labeled(6) == selected);
+        // the rectangle again: those points are protected now
+        QTest::mousePress(&view, Qt::LeftButton, Qt::ShiftModifier, from);
+        QTest::mouseRelease(&view, Qt::LeftButton, Qt::ShiftModifier, to);
+        CHECK(editor.selected() < selected / 10);
+        QTest::keyClick(&window, Qt::Key_Escape);
+        CHECK(view.tool() == app::Tool::View);
+        QTest::keyClick(&window, Qt::Key_Escape);
+        CHECK(editor.selected() == 0);
+
+        // the smart pick takes the pole of frame 2 as an object of its own
+        window.cloud()->show_range(2, 2), settle(window);
+        view.camera().place({4, -3, 3}, {4.1, 6.5, 2}, {0, 0, 1}), view.update(), settle(window);
+        QTest::keyClick(&window, Qt::Key_W);
+        const auto pole = editor.within({4.1, 6.45, 2.0}, 0.5);
+        REQUIRE(session::count(pole) > 5);
+        std::optional<QPoint> on_pole;
+        for (const auto p : pole[0].ids)
+            if (const auto seen = view.pick(pixel(window.cloud()->document()->frame(2).world(p))); seen && seen->point == p) on_pole = pixel(window.cloud()->document()->frame(2).world(p));
+        REQUIRE(on_pole);
+        window.cloud()->panel().own_object->setChecked(true);
+        window.cloud()->set_active(5);
+        QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, *on_pole);
+        settle(window);
+        const std::size_t found = editor.selected();
+        CHECK(found > 5);
+        QTest::keyClick(&window, Qt::Key_Return);
+        CHECK(labeled(5) == found);
+        QTest::mouseClick(window.cloud()->panel().boxes_class, Qt::LeftButton);
+        settle(window);
+        CHECK(window.cloud()->panel().boxes->topLevelItemCount() == 1);
+        // the box list: choosing a box shows its numbers, and a number typed in moves it
+        window.cloud()->panel().boxes->setCurrentItem(window.cloud()->panel().boxes->topLevelItem(0));
+        auto* x = window.cloud()->panel().box_fields[0];
+        const double before = x->value();
+        CHECK(std::abs(before - 4.1) < 0.4);
+        x->setValue(before + 0.25);
+        CHECK(std::abs(editor.world_box(2, 0).center[0] - before - 0.25) < 1e-6);
+        QTest::keyClick(&window, Qt::Key_Z, Qt::ControlModifier);
+        CHECK(std::abs(editor.world_box(2, 0).center[0] - before) < 1e-3);
+
+        // automatic labeling through the frames shown, from the boxes of frame 0, as one step
+        window.cloud()->show_range(0, 4), settle(window);
+        const int rows = window.cloud()->panel().boxes->topLevelItemCount();
+        QTest::mouseClick(window.cloud()->panel().track, Qt::LeftButton);
+        settle(window);
+        CHECK(window.cloud()->panel().boxes->topLevelItemCount() > rows + 5);
+        CHECK(window.statusBar()->currentMessage().contains("boxes"));
+        QTest::keyClick(&window, Qt::Key_Z, Qt::ControlModifier);
+        CHECK(window.cloud()->panel().boxes->topLevelItemCount() == rows);
+        QTest::keyClick(&window, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+        CHECK(window.cloud()->panel().boxes->topLevelItemCount() > rows + 5);
+
+        // a safety copy while unsaved; gone once saved
+        window.write_recovery();
+        CHECK(QDir(window.cloud()->recovery_folder()).exists());
+        QTest::keyClick(&window, Qt::Key_S, Qt::ControlModifier);
+        settle(window);
+        CHECK_FALSE(editor.dirty());
+        CHECK_FALSE(QDir(window.cloud()->recovery_folder()).exists());
+        CHECK(window.last_error().isEmpty());
+        saved.assign(window.cloud()->document()->frame(2).labels.begin(), window.cloud()->document()->frame(2).labels.end());
+        boxes_saved = window.cloud()->document()->frame(3).boxes.size();
+        CHECK(boxes_saved > 0);
+
+        // more work, then a "crash": only the copy is left
+        window.cloud()->set_active(1);
+        window.cloud()->panel().own_object->setChecked(false);
+        editor.label(editor.within({0, 0, 0}, 8.0), 1);
+        window.write_recovery();
+    }
+    CHECK(memory::Ledger::instance().total() == held);
+    {
+        app::MainWindow window("en");
+        window.resize(1300, 800), window.set_unattended(true), window.show();
+        REQUIRE(window.open(QString::fromStdString(folder.string())));
+        settle(window);
+        CHECK(window.cloud()->editor()->dirty());  // brought back, not saved yet
+        CHECK(session::count(window.cloud()->editor()->with_class(1)) > 100);
+        QTest::keyClick(&window, Qt::Key_Z, Qt::ControlModifier);
+        CHECK(session::count(window.cloud()->editor()->with_class(1)) == 0);
+        const auto& frame = window.cloud()->document()->frame(2);
+        CHECK(std::vector<std::uint32_t>(frame.labels.begin(), frame.labels.end()) == saved);
+        CHECK(window.cloud()->document()->frame(3).boxes.size() == boxes_saved);
+        window.cloud()->remove_recovery();
+    }
+    fs::remove_all(folder);
+}
+
+TEST_CASE("review tools, the ruler, labels made elsewhere and benchmark layouts in the window") {
+    const fs::path folder = fs::temp_directory_path() / "mapbarber_app_review", out = fs::temp_directory_path() / "mapbarber_app_exported";
+    fs::remove_all(folder), fs::remove_all(out);
+    fs::copy(kStreet, folder, fs::copy_options::recursive);
+    const auto held = memory::Ledger::instance().total();
+    {
+        app::MainWindow window("en");
+        window.resize(1300, 800), window.set_unattended(true), window.show();
+        REQUIRE(window.open(QString::fromStdString(folder.string())));
+        window.cloud()->show_range(0, 3), settle(window);
+        auto& view = *window.viewport();
+        auto& panel = window.cloud()->panel();
+        auto& editor = *window.cloud()->editor();
+        const auto press = [&](QPushButton* button) { QTest::mouseClick(button, Qt::LeftButton), settle(window); };
+        const auto undo = [&] { QTest::keyClick(&window, Qt::Key_Z, Qt::ControlModifier); };
+
+        // ---- ruler: two clicks; Shift keeps to one axis; Esc takes the first point back, then the tool
+        view.camera().place({11, -2, 3}, {11, 7, 1.5}, {0, 0, 1}), view.update(), settle(window);
+        std::vector<std::pair<QPoint, Eigen::Vector3d>> seen;
+        const auto near_wall = editor.within({12.0, 7.0, 2.0}, 2.0);
+        for (const auto& part : near_wall)
+            for (const auto p : part.ids) {
+                const Eigen::Vector3d world = window.cloud()->document()->frame(part.frame).world(p);
+                const auto on = view.camera().project(world, view.width(), view.height());
+                if (!on || seen.size() >= 40) continue;
+                const QPoint pixel(static_cast<int>(std::lround((*on)[0])), static_cast<int>(std::lround((*on)[1])));
+                if (const auto picked = view.point_at(pixel)) seen.emplace_back(pixel, *picked);
+            }
+        REQUIRE(seen.size() > 10);
+        QTest::keyClick(&window, Qt::Key_I);
+        CHECK(view.tool() == app::Tool::Measure);
+        const auto [first, from] = seen.front();
+        const auto [second, to] = *std::max_element(seen.begin(), seen.end(), [&](const auto& a, const auto& b) { return (a.second - from).norm() < (b.second - from).norm(); });
+        REQUIRE((to - from).norm() > 0.5);
+        QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, first);
+        CHECK(panel.measured->text().toStdString() == app::Translator("en")("ruler_second").toStdString());
+        QTest::keyClick(&window, Qt::Key_Escape);
+        CHECK(panel.measured->text().toStdString() == app::Translator("en")("ruler_hint").toStdString());
+        CHECK(view.tool() == app::Tool::Measure);
+        QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, first);
+        QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, second);
+        CHECK(panel.measured->text().startsWith(QString("Distance %1 m").arg((to - from).norm(), 0, 'f', 3)));
+        settle(window);
+        const auto texts = view.findChildren<QLabel*>();
+        CHECK(std::any_of(texts.begin(), texts.end(), [&](QLabel* l) { return l->isVisible() && l->text() == QString("%1 m").arg((to - from).norm(), 0, 'f', 3); }));
+        QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, first);
+        QTest::mouseClick(&view, Qt::LeftButton, Qt::ShiftModifier, second);
+        CHECK(panel.measured->text().startsWith(QString("Distance %1 m").arg((to - from).cwiseAbs().maxCoeff(), 0, 'f', 3)));
+        CHECK(panel.measured->text().contains("2"));  // and the sum of both
+        CHECK(editor.selected() == 0);
+        CHECK_FALSE(editor.dirty());
+        press(panel.ruler_clear);
+        CHECK(panel.measured->text().toStdString() == app::Translator("en")("ruler_hint").toStdString());
+        QTest::keyClick(&window, Qt::Key_Escape);
+        CHECK(view.tool() == app::Tool::View);
+
+        // ---- a box is chosen, its points selected: Delete is for the points, not for the box
+        const auto boxes = [&] { return panel.boxes->topLevelItemCount(); };
+        const int had = boxes();
+        REQUIRE(had > 0);
+        panel.boxes->setCurrentItem(panel.boxes->topLevelItem(0));
+        press(panel.select_in_box);
+        const std::size_t in_box = editor.selected();
+        REQUIRE(in_box > 10);
+        QTest::keyClick(&window, Qt::Key_Delete);
+        CHECK(boxes() == had);
+        CHECK(session::count(editor.in_box(0, 0)) == in_box);  // still there, without their labels
+        const auto& frame = window.cloud()->document()->frame(0);
+        const auto cleared = editor.in_box(0, 0);
+        CHECK(std::all_of(cleared[0].ids.begin(), cleared[0].ids.end(), [&](std::uint32_t p) { return frame.cls(p) == 0; }));
+        undo();
+        CHECK_FALSE(editor.dirty());
+
+        // ---- points beside boxes
+        const auto box = editor.world_box(0, 0);
+        {
+            const session::LabelEditor::Step step(editor);
+            editor.rule = session::Rule::All;
+            editor.assign(editor.within({6.0, 7.0, 1.5}, 0.4), box.cls, box.instance);
+            editor.rule = session::Rule::Unlabeled;
+        }
+        press(panel.select_strays);
+        CHECK(editor.selected() > 10);
+        QTest::qWait(300);  // the counts in the list follow a moment later
+        bool told = false;
+        for (int row = 0; row < boxes(); ++row) told = told || panel.boxes->topLevelItem(row)->text(2).contains("stray") || panel.boxes->topLevelItem(row)->text(2).contains("outside");
+        CHECK(told);
+        QTest::keyClick(&window, Qt::Key_Delete);
+        press(panel.select_strays);
+        CHECK(editor.selected() == 0);
+        while (editor.can_undo()) undo();
+        press(panel.select_left);
+        const std::size_t left = editor.selected();
+        REQUIRE(left > 0);
+        const auto beside = editor.selection();
+        const auto held_by = editor.world_box(0, 0);
+        press(panel.take_left);
+        for (const auto& part : beside)
+            for (const auto p : part.ids) CHECK(window.cloud()->document()->frame(part.frame).object(p) > 0);
+        const auto wider = editor.world_box(0, 0);
+        CHECK(wider.size[0] * wider.size[1] * wider.size[2] >= held_by.size[0] * held_by.size[1] * held_by.size[2]);
+        while (editor.can_undo()) undo();
+
+        // ---- review
+        {
+            const session::LabelEditor::Step step(editor);
+            editor.label(editor.within({12.0, 7.0, 2.0}, 3.0), 3);
+            editor.rule = session::Rule::All;
+            editor.label(editor.within({12.0, 7.0, 2.0}, 0.15), 6);
+            editor.rule = session::Rule::Unlabeled;
+        }
+        press(panel.disagree);
+        CHECK(editor.selected() == session::count(editor.disagreeing()));
+        press(panel.islands);
+        CHECK(editor.selected() == session::count(editor.islands(panel.gap->value(), 20)));
+        CHECK(editor.selected() > 0);
+        press(panel.conflicts);
+        CHECK(editor.selected() == session::count(editor.conflicts(panel.frame_radius->value())));
+        CHECK(editor.suggestions() == 0);
+        press(panel.fill);
+        const std::size_t filled = editor.suggestions();
+        CHECK(filled > 0);
+        press(panel.propagate);
+        CHECK(window.cloud()->document()->labeled(4));
+        CHECK(window.statusBar()->currentMessage().contains("12"));
+        undo();
+        CHECK(editor.suggestions() == filled);
+        press(panel.accept);
+        CHECK(editor.suggestions() == 0);
+
+        // ---- labels made elsewhere, then benchmark layouts, never over the scans
+        REQUIRE(window.cloud()->import_labels(QString::fromStdString((fs::path(MAPBARBER_GOLDEN_DIR) / "review" / "predicted").string())));
+        CHECK(editor.suggestions() > 0);
+        exporting::Wanted wanted;
+        wanted.nuscenes = true;
+        REQUIRE(window.cloud()->export_to(QString::fromStdString(out.string()), wanted));
+        CHECK(window.statusBar()->currentMessage().contains("16"));
+        for (const char* file : {"velodyne/000015.bin", "labels/000000.label", "label_2/000000.txt", "tracking/label_02/0000.txt", "openpcdet/points/000003.npy", "semantic-kitti.yaml"}) {
+            INFO(file);
+            CHECK(fs::is_regular_file(out / file));
+        }
+        CHECK(editor.dirty());
+        CHECK(window.last_error().isEmpty());
+        CHECK_FALSE(window.cloud()->export_to(QString::fromStdString(folder.string()), wanted));
+        CHECK_FALSE(window.last_error().isEmpty());
+        CHECK_FALSE(window.cloud()->import_labels("/nowhere"));
+        window.cloud()->remove_recovery();
+    }
+    CHECK(memory::Ledger::instance().total() == held);
+    fs::remove_all(folder), fs::remove_all(out);
+}
+
+TEST_CASE("a voxel map in the window: tools, box and slice with their handles, labeling, saving, and points into voxels") {
+    const fs::path folder = fs::temp_directory_path() / "mapbarber_app_voxels";
+    fs::remove_all(folder), fs::create_directories(folder);
+    fs::copy(fs::path(MAPBARBER_GOLDEN_DIR) / "voxels" / "room.bt", folder / "room.bt");
+    const auto held = memory::Ledger::instance().total();
+    const auto graphics = app::gpu_bytes();
+    {
+        app::MainWindow window("en");
+        window.resize(1300, 800), window.set_unattended(true), window.show();
+        REQUIRE(window.open(QString::fromStdString(kStreet.string())));
+        REQUIRE(window.open(QString::fromStdString((folder / "room.bt").string())));
+        CHECK(window.cloud() == nullptr);
+        REQUIRE(window.voxels());
+        auto& page = *window.voxels();
+        auto& view = page.viewport();
+        auto& panel = page.panel();
+        auto& editor = *page.editor();
+        const auto ready = [&] {
+            QApplication::setActiveWindow(&window);
+            for (int i = 0; i < 400 && (i < 8 || view.loading()); ++i) QTest::qWait(10);
+        };
+        const auto press = [&](QPushButton* button) { QTest::mouseClick(button, Qt::LeftButton), ready(); };
+        const auto pixel = [&](const Eigen::Vector3d& world) {
+            const auto at = *view.camera().project(world, view.width(), view.height());
+            return QPoint(static_cast<int>(std::lround(at[0])), static_cast<int>(std::lround(at[1])));
+        };
+        const auto undo = [&] { QTest::keyClick(&window, Qt::Key_Z, Qt::ControlModifier); };
+        const auto colour = [&](const QPoint& at) {
+            const QImage image = view.grabFramebuffer();
+            const double ratio = static_cast<double>(image.width()) / view.width();
+            return image.pixelColor(static_cast<int>(at.x() * ratio), static_cast<int>(at.y() * ratio));
+        };
+        view.camera().place({3.0, -6.0, 6.5}, {3.0, 2.0, 0.6}, {0, 0, 1}), view.update(), ready();
+        const std::size_t voxels = editor.voxels().size();
+        const QPoint middle(view.width() / 2, view.height() / 2);
+        CHECK_FALSE(background(colour(middle)));
+        CHECK(background(colour({view.width() / 2, 8})));
+
+        // ---- select, delete, add: B means adding here, not the label brush
+        QTest::keyClick(&window, Qt::Key_V);
+        panel.brush->setValue(5);
+        const std::size_t would = [&] { std::size_t n = 0; for (const auto key : editor.target(view.ray(middle), 5)) n += editor.voxels().contains(key); return n; }();
+        REQUIRE(would > 5);
+        QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, middle);
+        CHECK(editor.selected().size() == would);
+        ready();
+        const QColor pink = colour(middle);
+        CHECK((pink.red() > 120 && pink.green() < 100 && pink.blue() > 90));
+        QTest::keyClick(&window, Qt::Key_Delete);
+        CHECK(editor.voxels().size() == voxels - would);
+        CHECK(window.windowTitle().startsWith("● "));
+        undo();
+        CHECK(editor.voxels().size() == voxels);
+        CHECK_FALSE(window.windowTitle().startsWith("● "));
+        QTest::keyClick(&window, Qt::Key_B);
+        CHECK(view.tool() == app::Tool::Add);
+        QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, middle);
+        CHECK(editor.changes().added > 10);
+        ready();
+        const QColor fresh = colour(middle);  // what was added is white until it is saved
+        CHECK((fresh.red() > 150 && std::abs(fresh.red() - fresh.blue()) < 25));
+        undo();
+        QTest::keyClick(&window, Qt::Key_E);
+        panel.brush->setValue(3);
+        QTest::mousePress(&view, Qt::LeftButton, Qt::ControlModifier, middle);  // a stroke: one undo step
+        for (int k = 1; k <= 5; ++k) {
+            const QPointF p = middle + QPoint(12 * k, 0);
+            QMouseEvent move(QEvent::MouseMove, p, view.mapToGlobal(p), Qt::NoButton, Qt::LeftButton, Qt::ControlModifier);
+            QApplication::sendEvent(&view, &move);
+        }
+        QTest::mouseRelease(&view, Qt::LeftButton, Qt::ControlModifier, middle + QPoint(60, 0));
+        CHECK(editor.voxels().size() < voxels - 20);
+        undo();
+        CHECK(editor.voxels().size() == voxels);
+        CHECK_FALSE(editor.can_undo());
+
+        // ---- the box: numbers, and its handles pulled with the mouse
+        QTest::keyClick(&window, Qt::Key_Escape);
+        CHECK(view.tool() == app::Tool::View);
+        const double wanted[6] = {2.0, 3.0, 1.0, 2.0, 0.0, 1.0};
+        for (std::size_t k = 0; k < 6; ++k) panel.box[k]->setValue(wanted[k]);
+        panel.show_box->setChecked(true);
+        ready();
+        const auto pull = [&](const Eigen::Vector3d& from, const Eigen::Vector3d& to, double push, const Eigen::Vector3d& along) {
+            const Eigen::Vector3d stand = along * push * view.camera().pixel_size(view.height());
+            drag(view, pixel(from + stand), pixel(to + stand), Qt::LeftButton);
+        };
+        const Eigen::Vector3d eye = view.camera().eye();
+        pull({3.0, 1.5, 0.5}, {3.6, 1.5, 0.5}, 14, {1, 0, 0});
+        CHECK(std::abs(panel.box[1]->value() - 3.6) < 0.051);
+        CHECK(panel.box[0]->value() == 2.0);
+        CHECK((view.camera().eye() - eye).norm() < 1e-9);  // the view does not turn meanwhile
+        const double width = panel.box[1]->value() - panel.box[0]->value();
+        pull({(panel.box[0]->value() + panel.box[1]->value()) / 2, 1.5, 0.5}, {(panel.box[0]->value() + panel.box[1]->value()) / 2, 1.5, 1.0}, 44, {0, 0, 1});
+        CHECK(std::abs(panel.box[4]->value() - 0.5) < 0.051);
+        CHECK(std::abs(panel.box[5]->value() - panel.box[4]->value() - 1.0) < 1e-9);
+        CHECK(std::abs(panel.box[1]->value() - panel.box[0]->value() - width) < 1e-9);
+        press(panel.box_fill);
+        CHECK(editor.changes().added > 1000);
+        press(panel.box_select);
+        press(panel.delete_selection);
+        CHECK(editor.selected().empty());
+        undo(), undo();
+        CHECK(editor.voxels().size() == voxels);
+        panel.show_box->setChecked(false);
+
+        // ---- the slice: hides, protects, and follows its handle
+        panel.sliced->setChecked(true);
+        ready();
+        const double height = panel.position->value();
+        const std::size_t below = editor.visible_count();
+        CHECK((below > 0 && below < voxels));
+        const auto centre = editor.bounds().centre();
+        pull({centre[0], centre[1], height}, {centre[0], centre[1], height - 0.5}, 0, {0, 0, 1});
+        ready();
+        CHECK(std::abs(panel.position->value() - height + 0.5) < 0.06);
+        CHECK(editor.visible_count() < below);
+        QTest::keyClick(&window, Qt::Key_A, Qt::ControlModifier);
+        CHECK(editor.selected().size() == editor.visible_count());
+        QTest::keyClick(&window, Qt::Key_D, Qt::ControlModifier);
+        press(panel.restore);
+        CHECK(editor.visible_count() == voxels);
+        CHECK_FALSE(panel.sliced->isChecked());
+
+        // ---- ruler
+        QTest::keyClick(&window, Qt::Key_I);
+        QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, middle);
+        QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, middle + QPoint(120, 40));
+        CHECK(panel.measured->text().contains("voxel"));
+        CHECK_FALSE(panel.measured->text().contains("{"));
+        press(panel.ruler_clear);  // it would be in the way of the colours looked at next
+
+        // ---- labeling: B is the label brush now; Delete clears labels, never voxels
+        QTest::keyClick(&window, Qt::Key_L, Qt::ControlModifier);
+        CHECK(page.labeling());
+        QTest::keyClick(&window, Qt::Key_B);
+        CHECK(view.tool() == app::Tool::Label);
+        page.set_active(3);
+        panel.brush->setValue(9);
+        QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, middle);
+        const std::size_t labeled = editor.with_class(3).size();
+        CHECK(labeled > 20);
+        view.set_marker({}), ready();
+        const auto rgb = editor.classes().rgb(3);
+        const QColor drawn = colour(middle);  // in its colour, shaded by side
+        CHECK(std::abs(static_cast<double>(drawn.red()) * rgb[1] - static_cast<double>(drawn.green()) * rgb[0]) < 12.0 * 255);
+        press(panel.select_class);
+        CHECK(editor.selected().size() == labeled);
+        QTest::keyClick(&window, Qt::Key_Delete);
+        CHECK(editor.with_class(3).empty());
+        CHECK(editor.voxels().size() == voxels);
+        undo();
+        CHECK(editor.with_class(3).size() == labeled);
+        QTest::keyClick(&window, Qt::Key_W);
+        QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, middle + QPoint(150, 30));
+        ready();
+        CHECK(editor.selected().size() > 100);
+        QTest::keyClick(&window, Qt::Key_2, Qt::ControlModifier);
+        CHECK(editor.with_class(2).size() > 100);
+        QTest::keyClick(&window, Qt::Key_L, Qt::ControlModifier);
+        CHECK_FALSE(page.labeling());
+
+        // ---- saving: as it was opened, under another name, and as points
+        QTest::keyClick(&window, Qt::Key_S, Qt::ControlModifier);
+        ready();
+        CHECK_FALSE(editor.dirty());
+        CHECK(fs::exists(folder / "room.bt.labels.npz"));
+        CHECK(page.save_to(QString::fromStdString((folder / "copy.ot").string())));
+        CHECK(editor.path() == folder / "copy.ot");
+        CHECK(page.save_to(QString::fromStdString((folder / "centres.ply").string())));
+        CHECK(editor.path() == folder / "copy.ot");
+        CHECK_FALSE(window.open("/nowhere/map.bt"));
+        CHECK(window.voxels() == &page);  // what was open stays
+        CHECK(page.editor() == &editor);
+
+        // ---- the points again: their tab is still there, and B is the label brush in it
+        REQUIRE(window.open(QString::fromStdString(kStreet.string())));
+        CHECK(window.pages().size() == 2);
+        CHECK(window.voxels() == nullptr);
+        QTest::keyClick(&window, Qt::Key_B);
+        CHECK(window.page()->tool() == app::Tool::Label);
+        CHECK(page.tool() != app::Tool::Label);
+    }
+    CHECK(memory::Ledger::instance().total() == held);
+    CHECK(app::gpu_bytes() == graphics);
+    fs::remove_all(folder);
+}
+
+TEST_CASE("points edited in the window: deleting, filters, box, slice, undo past a save, and the way to labeling") {
+    const fs::path folder = fs::temp_directory_path() / "mapbarber_app_points";
+    fs::remove_all(folder), fs::create_directories(folder);
+    const fs::path file = folder / "cloud.pcd";
+    {  // the golden cloud without its labels
+        const auto table = io::read_cloud(fs::path(MAPBARBER_GOLDEN_DIR) / "points" / "cloud.pcd");
+        io::RecordTable bare({{"x", io::Scalar::F4}, {"y", io::Scalar::F4}, {"z", io::Scalar::F4}, {"intensity", io::Scalar::F4}, {"ring", io::Scalar::U2}}, table.size());
+        for (std::size_t row = 0; row < table.size(); ++row)
+            for (const auto& field : bare.fields()) bare.set(row, field, table.get(row, *table.find(field.name)));
+        io::save_cloud(file, bare);
+    }
+    const auto held = memory::Ledger::instance().total();
+    const auto graphics = app::gpu_bytes();
+    {
+        app::MainWindow window("en");
+        window.resize(1300, 800), window.set_unattended(true), window.show();
+        REQUIRE(window.open(QString::fromStdString(file.string())));
+        settle(window);
+        auto& view = *window.viewport();
+        auto& panel = window.cloud()->panel();
+        auto& editor = *window.cloud()->editor();
+        const auto press = [&](QPushButton* button) { QTest::mouseClick(button, Qt::LeftButton), settle(window); };
+        const auto undo = [&] { QTest::keyClick(&window, Qt::Key_Z, Qt::ControlModifier), settle(window); };
+        const std::size_t all = editor.points_left();
+        CHECK_FALSE(editor.labeling);  // a bare cloud opens for editing
+        CHECK(panel.thin_out->isVisibleTo(&panel));
+        CHECK_FALSE(panel.apply->isVisibleTo(&panel));
+
+        // ---- a click with the eraser; what is gone is neither drawn nor found under the cursor
+        view.camera().place({11, -2, 3}, {11, 7, 1.5}, {0, 0, 1}), view.update(), settle(window);
+        panel.size->setValue(8), settle(window);
+        std::optional<QPoint> pixel;
+        std::optional<app::Picked> picked;
+        const auto near_wall = editor.within({12.0, 7.0, 2.0}, 1.5);
+        for (const auto p : near_wall.at(0).ids) {
+            const auto on = view.camera().project(window.cloud()->document()->frame(0).world(p), view.width(), view.height());
+            if (!on) continue;
+            const QPoint at_point(static_cast<int>(std::lround((*on)[0])), static_cast<int>(std::lround((*on)[1])));
+            if (const auto found = view.pick(at_point); found && found->point == p) { pixel = at_point, picked = found; break; }
+        }
+        REQUIRE(pixel);
+        QTest::keyClick(&window, Qt::Key_E);
+        CHECK(view.tool() == app::Tool::Delete);
+        window.cloud()->radius().setValue(0.4);
+        QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, *pixel);
+        settle(window);
+        const std::size_t after = editor.points_left();
+        CHECK(after < all);
+        CHECK(window.cloud()->document()->frame(0).gone(picked->point));
+        const auto now_there = view.pick(*pixel);
+        CHECK((!now_there || !window.cloud()->document()->frame(0).gone(now_there->point)));
+        CHECK(window.windowTitle().startsWith("● "));
+        undo();
+        CHECK(editor.points_left() == all);
+        CHECK_FALSE(window.windowTitle().startsWith("● "));
+        REQUIRE(view.pick(*pixel));
+        CHECK(view.pick(*pixel)->point == picked->point);
+
+        // ---- filters only select; Delete removes
+        press(panel.outliers);
+        const std::size_t noise = editor.selected();
+        CHECK((noise > 5 && noise < all / 4));
+        QTest::keyClick(&window, Qt::Key_Delete);
+        CHECK(editor.points_left() == all - noise);
+        panel.leaf->setValue(0.3);
+        press(panel.thin_out);
+        const std::size_t thin = editor.points_left();
+        CHECK(thin < (all - noise) / 2);
+        press(panel.ground_select);
+        CHECK(editor.selected() > 100);
+        press(panel.clear_selection);
+        CHECK(editor.selected() == 0);
+
+        // ---- box and slice: what is hidden stays as it is
+        const double wanted[6] = {-2, 18, -8, 8, -3, 4};
+        for (std::size_t k = 0; k < 6; ++k) panel.box[k]->setValue(wanted[k]);
+        panel.sliced->setChecked(true);
+        panel.axis->setCurrentIndex(0);
+        panel.position->setValue(8.0);
+        QTest::qWait(80);
+        const std::size_t shown = session::count(editor.all());
+        CHECK((shown > 0 && shown < thin));
+        settle(window);
+        CHECK(view.drawn() > 0);
+        press(panel.box_outside);
+        const std::size_t cut = editor.points_left();
+        CHECK(cut < thin);
+        CHECK(session::count(editor.inside({8.001, -100, -100}, {100, 100, 100})) == 0);  // hidden: not in the answer
+        press(panel.restore);
+        CHECK(session::count(editor.all()) == cut);
+        CHECK(session::count(editor.inside({18.001, -100, -100}, {100, 100, 100})) > 0);  // and not deleted
+
+        // ---- saved over the file, and everything undone after that
+        window.write_recovery();
+        CHECK(QDir(window.cloud()->recovery_folder()).exists());
+        QTest::keyClick(&window, Qt::Key_S, Qt::ControlModifier);
+        settle(window);
+        CHECK(window.last_error().isEmpty());
+        CHECK_FALSE(editor.dirty());
+        CHECK_FALSE(QDir(window.cloud()->recovery_folder()).exists());
+        CHECK(io::read_cloud(file).size() == cut);
+        CHECK(io::read_cloud(file).has("ring"));
+        while (editor.can_undo()) undo();
+        CHECK(editor.points_left() == all);
+        CHECK(window.cloud()->save_cloud(QString::fromStdString((folder / "whole.ply").string())));
+        CHECK(io::read_cloud(folder / "whole.ply").size() == all);
+        CHECK(window.windowTitle().contains("whole.ply"));
+
+        // ---- labeling mode: Delete clears labels, and the eraser is put away
+        QTest::keyClick(&window, Qt::Key_E);
+        QTest::keyClick(&window, Qt::Key_L, Qt::ControlModifier);
+        CHECK(editor.labeling);
+        CHECK(view.tool() == app::Tool::Label);
+        CHECK(panel.apply->isVisibleTo(&panel));
+        CHECK_FALSE(panel.thin_out->isVisibleTo(&panel));
+        CHECK_FALSE(panel.track->isVisibleTo(&panel));  // there are no frames to go through
+        window.cloud()->set_active(3);
+        press(panel.ground_select);
+        const std::size_t road = editor.selected();
+        QTest::keyClick(&window, Qt::Key_Return);
+        CHECK(session::count(editor.with_class(3)) == road);
+        press(panel.select_class);
+        QTest::keyClick(&window, Qt::Key_Delete);
+        CHECK(session::count(editor.with_class(3)) == 0);
+        CHECK(editor.points_left() == all);
+        QTest::keyClick(&window, Qt::Key_L, Qt::ControlModifier);
+        CHECK_FALSE(editor.labeling);
+        CHECK(view.tool() == app::Tool::Delete);
+        QTest::keyClick(&window, Qt::Key_A, Qt::ControlModifier);
+        QTest::keyClick(&window, Qt::Key_Return);  // labels nothing while editing
+        CHECK(editor.selected() == all);
+
+        // ---- frames of a sequence are never changed
+        REQUIRE(window.open(QString::fromStdString(kStreet.string())));
+        CHECK(window.cloud()->editor()->labeling);
+        QTest::keyClick(&window, Qt::Key_L, Qt::ControlModifier);
+        CHECK(window.cloud()->editor()->labeling);
+        QTest::keyClick(&window, Qt::Key_E);
+        CHECK(window.page()->tool() != app::Tool::Delete);
+        CHECK_FALSE(window.cloud()->save_cloud(QString::fromStdString((folder / "street.pcd").string())));
+    }
+    CHECK(memory::Ledger::instance().total() == held);
+    CHECK(app::gpu_bytes() == graphics);
+    fs::remove_all(folder);
+}
+
+TEST_CASE("a 2D grid in the window: pen, line, rectangle, fill, ruler, place, saving as PGM and PNG") {
+    const fs::path folder = fs::temp_directory_path() / "mapbarber_app_grid";
+    fs::remove_all(folder), fs::create_directories(folder);
+    for (const char* name : {"office.yaml", "office.pgm"}) fs::copy(fs::path(MAPBARBER_GOLDEN_DIR) / "grids" / "inputs" / name, folder / name);
+    const auto held = memory::Ledger::instance().total();
+    {
+        app::MainWindow window("en");
+        window.resize(1300, 800), window.set_unattended(true), window.show();
+        REQUIRE(window.open(QString::fromStdString((folder / "office.yaml").string())));
+        REQUIRE(window.grid());
+        settle(window);
+        auto& page = *window.grid();
+        auto& map = *page.map();
+        auto& canvas = page.canvas();
+        auto& panel = page.panel();
+        const auto pixel = [&](std::int64_t row, std::int64_t column) { return canvas.place(static_cast<double>(row) + 0.5, static_cast<double>(column) + 0.5).toPoint(); };
+        const auto colour = [&](const QPoint& at) {
+            const QImage image = page.picture();
+            const double ratio = static_cast<double>(image.width()) / canvas.width();
+            return image.pixelColor(static_cast<int>(at.x() * ratio), static_cast<int>(at.y() * ratio));
+        };
+        const auto pull = [&](QPoint from, QPoint to, Qt::KeyboardModifiers modifiers = Qt::NoModifier, Qt::MouseButton button = Qt::LeftButton) {
+            QTest::mousePress(&canvas, button, modifiers, from);
+            for (int k = 1; k <= 4; ++k) {
+                const QPointF p = from + (to - from) * k / 4.0;
+                QMouseEvent move(QEvent::MouseMove, p, canvas.mapToGlobal(p), Qt::NoButton, button, modifiers);
+                QApplication::sendEvent(&canvas, &move);
+            }
+            QTest::mouseRelease(&canvas, button, modifiers, to);
+        };
+        const auto undo = [&] { QTest::keyClick(&window, Qt::Key_Z, Qt::ControlModifier); };
+        CHECK(canvas.cell(pixel(30, 40)) == maps::GridCell{30, 40});
+        CHECK(map.at(30, 40) == maps::kFree);
+        CHECK(colour(pixel(30, 40)).red() > 240);
+        CHECK(colour(pixel(2, 2)).red() == 128);  // unknown
+
+        // ---- pen: O, F and U choose what it paints; B, L, R, G are tools here
+        QTest::keyClick(&window, Qt::Key_B);
+        CHECK(page.tool() == app::Tool::Pen);
+        panel.brush->setValue(3);
+        const auto before = map.counts();
+        pull(pixel(30, 30), pixel(30, 50));
+        CHECK(map.at(30, 40) == maps::kOccupied);
+        CHECK(map.at(31, 45) == maps::kOccupied);
+        CHECK(colour(pixel(30, 40)).red() < 40);
+        CHECK(window.windowTitle().startsWith("● "));
+        QTest::keyClick(&window, Qt::Key_F);
+        QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, pixel(30, 40));
+        CHECK(map.at(30, 40) == maps::kFree);
+        undo();
+        CHECK(map.at(30, 40) == maps::kOccupied);
+        undo();  // the whole stroke at once
+        CHECK(map.counts() == before);
+        CHECK_FALSE(window.windowTitle().startsWith("● "));
+
+        // ---- line with Shift: straight; rectangle; fill
+        QTest::keyClick(&window, Qt::Key_O);
+        QTest::keyClick(&window, Qt::Key_L);
+        panel.brush->setValue(1);
+        pull(pixel(20, 20), pixel(23, 45), Qt::ShiftModifier);
+        CHECK(map.at(20, 45) == maps::kOccupied);
+        CHECK(map.at(23, 45) == maps::kFree);
+        undo();
+        QTest::keyClick(&window, Qt::Key_R);
+        pull(pixel(20, 20), pixel(26, 30));
+        CHECK((map.at(20, 20) == maps::kOccupied && map.at(26, 30) == maps::kOccupied && map.at(23, 25) == maps::kOccupied && map.at(27, 25) != maps::kOccupied));
+        undo();
+        CHECK(map.counts() == before);
+        QTest::keyClick(&window, Qt::Key_G);
+        QTest::keyClick(&window, Qt::Key_U);
+        QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, pixel(30, 40));
+        CHECK(map.counts()[maps::kFree] < before[maps::kFree] / 10);
+        undo();
+
+        // ---- ruler, moving about, and Esc
+        QTest::keyClick(&window, Qt::Key_I);
+        QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, pixel(20, 20));
+        QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, pixel(50, 60));
+        CHECK(panel.measured->text().startsWith("Distance 2.500 m"));
+        CHECK_FALSE(panel.measured->text().contains("{"));
+        CHECK(map.counts() == before);
+        const QPoint corner = pixel(0, 0);
+        pull({300, 300}, {360, 270}, Qt::NoModifier, Qt::MiddleButton);
+        CHECK((pixel(0, 0) - corner - QPoint(60, -30)).manhattanLength() <= 2);
+        QWheelEvent wheel(QPointF(pixel(30, 40)), canvas.mapToGlobal(QPointF(pixel(30, 40))), {}, {0, 120}, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        const QPoint fixed = pixel(30, 40);
+        QApplication::sendEvent(&canvas, &wheel);
+        CHECK((pixel(30, 40) - fixed).manhattanLength() <= 2);  // the cell under the mouse stays there
+        QTest::keyClick(&window, Qt::Key_Escape);
+        CHECK(page.tool() == app::Tool::View);
+
+        // ---- speckles, border, place, and both kinds of picture
+        QTest::mouseClick(panel.clear_speckles, Qt::LeftButton);
+        CHECK(map.counts()[maps::kOccupied] < before[maps::kOccupied]);
+        const std::size_t columns = map.columns();
+        QTest::mouseClick(panel.trim, Qt::LeftButton);
+        CHECK(map.columns() < columns);
+        CHECK(std::abs(panel.origin_x->value() - map.origin()[0]) < 1e-3);
+        panel.resolution->setValue(0.1);
+        QTest::mouseClick(panel.apply, Qt::LeftButton);
+        CHECK(map.resolution() == 0.1);
+        undo();
+        CHECK(panel.resolution->value() == 0.05);
+        const auto final = map.copy();
+        for (const char* name : {"again.yaml", "again.png"}) {
+            INFO(name);
+            REQUIRE(page.save_to(QString::fromStdString((folder / name).string())));
+            CHECK_FALSE(map.dirty());
+            const auto again = maps::GridMap::load(folder / name);
+            const bool same = again->copy().cells == final.cells;
+            CHECK(same);
+            CHECK(again->origin() == map.origin());
+        }
+        CHECK(window.last_error().isEmpty());
+        window.new_grid(40, 25, 0.1);
+        CHECK(window.pages().size() == 2);
+        CHECK((window.grid()->map()->columns() == 40 && window.grid()->map()->rows() == 25 && window.grid()->tool() == app::Tool::Pen));
+        CHECK(window.grid()->title() == "untitled");
+    }
+    CHECK(memory::Ledger::instance().total() == held);
+    fs::remove_all(folder);
+}
+
+TEST_CASE("from points to voxels to a grid and back, each in a tab; what is changed in the map goes back to the points") {
+    const fs::path folder = fs::temp_directory_path() / "mapbarber_app_ways";
+    fs::remove_all(folder), fs::create_directories(folder);
+    fs::copy(fs::path(MAPBARBER_GOLDEN_DIR) / "points" / "cloud.pcd", folder / "cloud.pcd");
+    const auto held = memory::Ledger::instance().total();
+    const auto graphics = app::gpu_bytes();
+    {
+        app::MainWindow window("en");
+        window.resize(1300, 800), window.set_unattended(true), window.show();
+        REQUIRE(window.open(QString::fromStdString((folder / "cloud.pcd").string())));
+        settle(window);
+        auto& cloud = *window.cloud();
+        auto& points = *cloud.editor();
+        const std::size_t all = points.points_left(), cars = session::count(points.with_class(4));
+        REQUIRE(cars > 20);
+
+        // ---- a map of the points, labels and all; labeled and thinned out there
+        REQUIRE(cloud.make_voxels(0.25, false));
+        REQUIRE(window.voxels());
+        settle(window);
+        auto& page = *window.voxels();
+        auto& map = *page.editor();
+        CHECK(window.pages().size() == 2);
+        CHECK(page.title() == "untitled");
+        CHECK(map.dirty());  // never saved
+        const auto boxed = map.with_class(4);
+        REQUIRE(boxed.size() > 3);
+        CHECK(page.can_give_back());
+        map.protect = false;
+        map.label(boxed, 6);
+        const auto walls = map.in_box({-100, 5.5, -100}, {100, 8, 100});
+        REQUIRE(walls.size() > 10);
+        map.edit({}, walls);
+        const std::int64_t lone[1] = {maps::key_of({0, 0, 60})};
+        map.edit(lone, {});
+        page.sync();
+        REQUIRE(page.give_back());
+        CHECK(window.page() == &cloud);  // brought up, to see it
+        CHECK(points.points_left() < all);
+        CHECK(session::count(points.with_class(4)) < cars / 4);  // all but points of voxels another class had won
+        CHECK(session::count(points.with_class(6)) >= cars / 2);
+        CHECK(session::count(points.inside({-100, 5.5, -100}, {100, 8, 100})) < 20);
+        QTest::keyClick(&window, Qt::Key_Z, Qt::ControlModifier);  // one step
+        CHECK(points.points_left() == all);
+        CHECK(session::count(points.with_class(4)) == cars);
+        CHECK_FALSE(points.dirty());
+
+        // ---- seen from above, and walls from that
+        window.bring_up(&page);
+        REQUIRE(page.make_grid(-1.0, 1.5, true));
+        REQUIRE(window.grid());
+        CHECK(window.grid()->map()->resolution() == 0.25);
+        CHECK(window.grid()->map()->counts()[maps::kOccupied] > 50);
+        REQUIRE(window.grid()->make_voxels(1.0));
+        REQUIRE(window.voxels());
+        CHECK(window.voxels() != &page);
+        CHECK_FALSE(window.voxels()->can_give_back());
+        CHECK(window.pages().size() == 4);
+        window.bring_up(&cloud);
+        REQUIRE(cloud.make_grid(0.1, -1.0, 1.5, false));
+        CHECK(window.grid()->map()->counts()[maps::kUnknown] > 100);
+
+        // ---- tabs: around with Ctrl+Tab; what came from a closed one cannot be given back
+        QTest::keyClick(&window, Qt::Key_Tab, Qt::ControlModifier);
+        CHECK(window.page() == &cloud);
+        QTest::keyClick(&window, Qt::Key_Tab, Qt::ControlModifier | Qt::ShiftModifier);
+        CHECK(window.page() == window.pages().back());
+        REQUIRE(window.close_tab(&cloud));
+        CHECK_FALSE(page.can_give_back());
+        CHECK_FALSE(page.give_back());
+        CHECK(window.last_error().isEmpty());
+        // ---- every map is copied and closed on its own
+        REQUIRE(window.open(QString::fromStdString((folder / "cloud.pcd").string())));
+        settle(window);
+        window.cloud()->editor()->remove(window.cloud()->editor()->surplus(1.0));
+        const QString copy = window.cloud()->recovery_folder();
+        window.bring_up(&page);
+        window.write_recovery();  // also of tabs that are not on top
+        CHECK(QDir(copy).exists());
+        while (!window.pages().empty()) REQUIRE(window.close_tab(window.pages().back()));
+        CHECK(window.page() == nullptr);
+        CHECK(window.windowTitle() == "MapBarber C++");
+        REQUIRE(window.open(QString::fromStdString((folder / "cloud.pcd").string())));
+        CHECK(window.cloud()->editor()->points_left() < all / 2);  // brought back
+        window.cloud()->remove_recovery();
+    }
+    CHECK(memory::Ledger::instance().total() == held);
+    CHECK(app::gpu_bytes() == graphics);
+    fs::remove_all(folder);
+}
+
+int main(int argc, char** argv) {
+    QStandardPaths::setTestModeEnabled(true);  // recovery copies and settings apart from the user's own
+    QSurfaceFormat format;
+    format.setVersion(3, 3), format.setProfile(QSurfaceFormat::CoreProfile);
+    QSurfaceFormat::setDefaultFormat(format);
+    QApplication application(argc, argv);
+    QApplication::setOrganizationName("mapbarber-test");
+    return Catch::Session().run(argc, argv);
+}

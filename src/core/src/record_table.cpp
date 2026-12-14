@@ -43,6 +43,44 @@ RecordTable RecordTable::clone() const {
     return out;
 }
 
+RecordTable RecordTable::take(std::span<const std::uint32_t> rows) const {
+    RecordTable out;
+    out.fields_ = fields_, out.rows_ = rows.size(), out.record_size_ = record_size_;
+    out.data_ = memory::Buffer<std::byte>::uninitialized(rows.size() * record_size_, memory::Category::Points);
+    for (std::size_t k = 0; k < rows.size(); ++k) std::copy_n(record(rows[k]), record_size_, out.data_.data() + k * record_size_);
+    if (!precise_.empty()) {
+        out.precise_ = memory::Buffer<double>::uninitialized(3 * rows.size(), memory::Category::Points);
+        for (std::size_t k = 0; k < rows.size(); ++k) std::copy_n(precise_.data() + 3 * std::size_t{rows[k]}, 3, out.precise_.data() + 3 * k);
+    }
+    out.synthetic = synthetic, out.pcd = pcd, out.ply_elements = ply_elements;
+    out.index_axes();
+    return out;
+}
+
+RecordTable RecordTable::woven(const memory::BitSet& from_first, const RecordTable& first, const RecordTable& second) {
+    const bool alike = first.record_size_ == second.record_size_ && first.precise_.empty() == second.precise_.empty() &&
+                       std::equal(first.fields_.begin(), first.fields_.end(), second.fields_.begin(), second.fields_.end(), [](const Field& a, const Field& b) {
+                           return a.name == b.name && a.type == b.type && a.count == b.count && a.offset == b.offset;
+                       });
+    const std::size_t here = from_first.count();
+    if (!alike || here != first.rows_ || from_first.size() - here != second.rows_) throw std::runtime_error("the parts of a table do not fit together");
+    RecordTable out;
+    out.fields_ = first.fields_, out.rows_ = from_first.size(), out.record_size_ = first.record_size_;
+    out.data_ = memory::Buffer<std::byte>::uninitialized(out.rows_ * out.record_size_, memory::Category::Points);
+    if (!first.precise_.empty()) out.precise_ = memory::Buffer<double>::uninitialized(3 * out.rows_, memory::Category::Points);
+    std::size_t next[2] = {0, 0};
+    for (std::size_t row = 0; row < out.rows_; ++row) {
+        const bool is_first = from_first.test(row);
+        const RecordTable& from = is_first ? first : second;
+        const std::size_t at = next[is_first ? 0 : 1]++;
+        std::copy_n(from.record(at), out.record_size_, out.record(row));
+        if (!out.precise_.empty()) std::copy_n(from.precise_.data() + 3 * at, 3, out.precise_.data() + 3 * row);
+    }
+    out.synthetic = first.synthetic, out.pcd = first.pcd, out.ply_elements = first.ply_elements;
+    out.index_axes();
+    return out;
+}
+
 const Field* RecordTable::find(std::string_view name) const noexcept {
     for (const auto& field : fields_)
         if (field.name == name) return &field;

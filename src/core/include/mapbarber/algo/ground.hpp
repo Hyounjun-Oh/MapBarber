@@ -26,7 +26,10 @@ struct SmartSettings {
     double gap = 0.10;
     double reach = 5.0;               // search radius around the click; wide surfaces are reach / 3 across
 };
-// Smart pick, "object" mode, on the points already gathered around the click (seed = the clicked point).
-Indices smart_pick_object(Xyz xyz, std::size_t seed, const SmartSettings& settings = {});
+// Smart pick, "object" mode, on the points already gathered around the click (seed = the clicked point). `usable`:
+// points that may be picked; the others still count as scenery, such as ground that is labeled already (empty: all).
+// `groups`: the frame of each point, in runs; the ground is looked for in each frame on its own (empty: one frame).
+Indices smart_pick_object(Xyz xyz, std::size_t seed, const SmartSettings& settings = {}, const std::vector<bool>& usable = {},
+                          std::span<const std::size_t> groups = {});
 
 }  // namespace mapbarber::algo

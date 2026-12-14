@@ -48,6 +48,10 @@ public:
     std::string name(long number) const;
     std::array<int, 3> rgb(long number) const;
     std::uint16_t next_free() const;
+    // For voting: the order that settles ties (obstacles, then free surface, then ignored classes, then by number), and
+    // the classes that win a voxel with a single point.
+    std::vector<std::uint16_t> priority() const;
+    std::vector<std::uint16_t> dominant() const;
 
     std::string dumps() const;
     // A file written by dumps(), or the labels: / color_map: sections of a SemanticKITTI config.

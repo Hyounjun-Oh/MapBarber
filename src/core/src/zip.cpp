@@ -188,17 +188,27 @@ NpyArray read_npz(const fs::path& path, std::string_view name, memory::Category 
     return parse_npy(bytes.span(), path.string() + "/" + std::string(name), category);
 }
 
+void write_npz_compressed(const fs::path& path, const std::vector<NpzArray>& arrays) {
+    std::vector<memory::Buffer<std::byte>> files;  // header and values of each array in one booked buffer
+    std::vector<ZipEntry> entries;
+    for (const auto& array : arrays) {
+        std::size_t count = 1;
+        for (const auto extent : array.shape) count *= extent;
+        std::ostringstream npy_head;
+        write_npy_header(npy_head, array.shape, array.type);
+        const std::string header = std::move(npy_head).str();
+        auto bytes = memory::Buffer<std::byte>::uninitialized(header.size() + count * size_of(array.type), memory::Category::Scratch);
+        std::memcpy(bytes.data(), header.data(), header.size());
+        if (count) std::memcpy(bytes.data() + header.size(), array.values, count * size_of(array.type));
+        files.push_back(std::move(bytes));
+        entries.push_back({array.name + ".npy", files.back().span()});
+    }
+    write_replacing(path, [&](std::ostream& out) { write_zip_deflated(out, entries); });
+}
+
 void write_npz_compressed(const fs::path& path, const std::string& name, std::span<const std::size_t> shape, Scalar type,
                           const void* values) {
-    std::size_t count = 1;  // header and values in one booked buffer, deflated as one entry
-    for (const auto extent : shape) count *= extent;
-    std::ostringstream npy_head;
-    write_npy_header(npy_head, shape, type);
-    const std::string header = std::move(npy_head).str();
-    auto bytes = memory::Buffer<std::byte>::uninitialized(header.size() + count * size_of(type), memory::Category::Scratch);
-    std::memcpy(bytes.data(), header.data(), header.size());
-    if (count) std::memcpy(bytes.data() + header.size(), values, count * size_of(type));
-    write_replacing(path, [&](std::ostream& out) { write_zip_deflated(out, {{name + ".npy", bytes.span()}}); });
+    write_npz_compressed(path, {{name, {shape.begin(), shape.end()}, type, values}});
 }
 
 }  // namespace mapbarber::io

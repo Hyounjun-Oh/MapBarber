@@ -25,6 +25,8 @@ public:
 
     // Tell the OS the whole file will be read front to back (bigger read-ahead).
     void will_read_sequentially() const noexcept;
+    // Give the pages back to the OS after one pass (it still has them cached); they are mapped in again when read.
+    void let_go() const noexcept;
 
 private:
     void unmap() noexcept;

@@ -66,6 +66,8 @@ public:
     virtual std::optional<std::array<int, 2>> image_size(std::size_t index) const;
     // Class and object per point of a frame: its label file, else fields of the frame itself, else none.
     virtual io::Labels labels(std::size_t index) const;
+    // False when labels() could only give zeros, so that nothing needs to be read to know it.
+    virtual bool has_labels(std::size_t index) const;
 
 protected:
     Sequence() = default;  // for datasets that list their frames themselves

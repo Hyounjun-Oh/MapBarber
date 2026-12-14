@@ -70,6 +70,11 @@ std::vector<labels::Box> Sequence::ground_truth(std::size_t, labels::Resolver&) 
 std::vector<std::vector<std::string>> Sequence::kept_rows(std::size_t) const { return {}; }
 std::optional<std::array<int, 2>> Sequence::image_size(std::size_t) const { return std::nullopt; }
 
+bool Sequence::has_labels(std::size_t index) const {
+    std::error_code ec;
+    return !is_raw_scan(index) || fs::is_regular_file(label_path(index), ec);  // other files may carry label fields
+}
+
 io::Labels Sequence::labels(std::size_t index) const {
     const auto table = load(index);
     std::error_code ec;

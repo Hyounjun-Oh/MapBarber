@@ -21,6 +21,9 @@ inline bool inside(const Box& box, double x, double y, double z) {
            std::abs(oz) <= box.size[2] / 2 + 1e-9;
 }
 
+// boxes.moved: the box carried by a 4x4 pose (only the heading of the pose turns an upright box).
+Box moved(Box box, const Eigen::Matrix4d& pose);
+
 // datasets.quaternion_matrix (w x y z, normalised), matrix_quaternion (w >= 0), upright (yaw of the x axis), rigid.
 Eigen::Matrix3d quaternion_matrix(double w, double x, double y, double z);
 std::array<double, 4> matrix_quaternion(const Eigen::Matrix3d& m);

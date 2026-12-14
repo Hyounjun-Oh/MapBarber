@@ -4,6 +4,7 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -27,7 +28,18 @@ labels::ClassList classes_of(const frames::Sequence& sequence);
 // Boxes of a frame as the editor shows them; may add classes for the dataset's names.
 std::vector<labels::Box> boxes_of(const frames::Sequence& sequence, std::size_t index, labels::ClassList& classes);
 
+// Throws std::runtime_error, before anything is written, when `folder` holds the scans that are exported: a dataset is
+// never written over.
 ExportSummary export_standard(const frames::Sequence& sequence, labels::ClassList& classes, const Wanted& wanted,
                               const std::filesystem::path& folder, double accept = 0.6);
+
+// The labels and boxes of every frame come from here instead of from the sequence's files.
+struct Source {
+    std::function<io::Labels(std::size_t frame, std::size_t points, std::size_t& left_out)> labels;
+    std::function<std::vector<labels::Box>(std::size_t frame)> boxes;
+    std::function<void(std::size_t done, std::size_t total)> progress;
+};
+ExportSummary export_standard(const frames::Sequence& sequence, labels::ClassList& classes, const Wanted& wanted,
+                              const std::filesystem::path& folder, double accept, const Source& source);
 
 }  // namespace mapbarber::exporting

@@ -6,6 +6,8 @@ Writes tests/golden/formats/: hand-made input files that exercise every branch o
 with what Python reads from each, and outputs/ with what Python writes from each in every point format.
 The C++ tests must read the same values and write the same bytes.
 """
+import contextlib
+import hashlib
 import json
 import os
 import shutil
@@ -818,3 +820,796 @@ def make_nuscenes():
 
 if __name__ == "__main__":
     make_nuscenes()
+
+
+# ---- automatic 3D box labeling: tracking.py on made-up objects, and the editor's track_boxes / track_again on the
+# demo street (tests/golden/tracking)
+
+TRACKING = os.path.join(os.path.dirname(ROOT), "tracking")
+
+
+def _shell(random, count):
+    """Surface points and outward normals of a 4 x 1.8 x 1.5 m box centred on the origin."""
+    side, sign = random.integers(0, 3, count), random.choice([-1.0, 1.0], count)
+    local, normals = random.uniform([-2, -0.9, -0.75], [2, 0.9, 0.75], (count, 3)), np.zeros((count, 3))
+    for axis, half in enumerate((2.0, 0.9, 0.75)):
+        pick = side == axis
+        local[pick, axis], normals[pick, axis] = half * sign[pick], sign[pick]
+    return local, normals
+
+
+def _seen(points, normals, sensor, limit):
+    away = np.asarray(sensor) - points
+    away /= np.linalg.norm(away, axis=1, keepdims=True)
+    return np.einsum("ij,ij->i", normals, away) > limit
+
+
+def make_track_cases():
+    """{name: (frames, start, start box, start points, Track options, run options)} of made-up moving objects."""
+    from mapbarber import boxes
+    cases = {}
+    random = np.random.default_rng(3)
+    local, normals = _shell(random, 2000)
+    sensor = (0.0, -9.0, 1.2)
+    passing = {}
+    for k in range(12):  # a car driving past: first its front is seen, then its side, then its back
+        world = local + [-9.0 + 1.5 * k, 0.0, 0.75]
+        seen = _seen(world, normals, sensor, 0.6)
+        passing[k] = world[seen] + random.normal(0, 0.01, (int(seen.sum()), 3))
+    run = {"reach": 2.0, "gap": 0.5}
+    cases["passing"] = (passing, 0, boxes.fit(passing[0], cls=10, instance=7, gap=0.5), passing[0], {"gap": 0.5}, run)
+    cases["passing_middle"] = (passing, 6, boxes.fit(passing[6], cls=10, instance=3, gap=0.5), passing[6], {"gap": 0.5}, run)
+    cases["passing_back"] = (dict(sorted(passing.items(), reverse=True)), 9, boxes.fit(passing[9], cls=10, instance=3, gap=0.5),
+                             passing[9], {"gap": 0.5, "margin": 0.25, "fixed": True}, dict(run, directions=(1,)))
+    walking = {}
+    for k in range(5):  # a walker, wider at every second step
+        spread = 0.25 + 0.15 * (k % 2)
+        walking[k] = random.uniform([-spread, -0.25, 0.0], [spread, 0.25, 1.7], (300, 3)) + [3.0 + 0.4 * k, 1.0, 0.0]
+    cases["walking"] = (walking, 0, boxes.fit(walking[0], cls=30, instance=2), walking[0], {"rigid": False}, {"gap": 0.3})
+    local, _ = _shell(random, 1500)
+    bush = random.uniform([2.1, -0.5, 0.0], [2.5, 0.5, 1.2], (150, 3))
+    standing = {k: np.vstack([local + [0.0, 0.0, 0.75], bush]) for k in range(5)}  # a parked car beside a bush
+    standing[2] = np.vstack([standing[2], [[0.0, 0.0, 2.2], [0.1, 0.0, 2.25], [0.0, 0.1, 2.3]]])
+    start = boxes.fit(local + [0, 0, 0.75], cls=10, instance=1, gap=0.3)
+    cases["bush"] = (standing, 0, start, local + [0, 0, 0.75], {"gap": 0.3, "aside": bush}, {"gap": 0.3})
+    wall = np.column_stack([random.uniform(-12, 12, 3000), np.full(3000, 1.15), random.uniform(0, 3, 3000)])
+    by_wall = {k: np.vstack([local + [0.3 * k, 0, 0.75], wall]) for k in range(4)}  # along a wall: merged groups
+    cases["wall"] = (by_wall, 0, boxes.fit(by_wall[0][:1500], cls=10, instance=1), by_wall[0][:1500], {}, {"trust": 0.0})
+    leaving = {0: local + [5, 5, 0.75], 1: local + [5.8, 5.1, 0.75], 2: random.uniform([-20, -20, 0], [-10, -10, 2], (200, 3)),
+               3: local + [7.4, 5.3, 0.75]}  # gone in frame 2: the track ends there
+    cases["leaving"] = (leaving, 0, boxes.fit(leaving[0], cls=10, instance=1, gap=0.5), leaving[0], {}, {})
+    return cases
+
+
+def make_tracking():
+    import copy
+    from mapbarber import boxes, tracking
+    from headless_labeling import Headless
+    demo = os.path.join(os.environ.get("MAPBARBER_PY", os.path.expanduser("~/mapbarber")), "demo", "drive")
+    shutil.rmtree(TRACKING, ignore_errors=True)
+    os.makedirs(os.path.join(TRACKING, "cases"))
+    plain = lambda box: {key: box[key] for key in ("center", "size", "yaw")}
+    out = {"iou": [], "extent": [], "thin": {}, "register": [], "cases": {}, "street": {}}
+    random = np.random.default_rng(11)
+    for n in range(40):
+        one = {"center": random.uniform(-1, 1, 3).tolist(), "size": random.uniform(0.5, 4, 3).tolist(), "yaw": float(random.uniform(-4, 4))}
+        other = {"center": random.uniform(-2, 2, 3).tolist(), "size": random.uniform(0.5, 4, 3).tolist(), "yaw": float(random.uniform(-4, 4))}
+        if n % 10 == 0:
+            other = dict(one, yaw=one["yaw"] + (np.pi if n % 20 else 0.0))
+        out["iou"].append([one, other, tracking.iou(one, other)])
+    cases = make_track_cases()
+    for name, (frames, start, box, points, options, run) in cases.items():
+        track = tracking.Track(box, points, **options)
+        track.run(list(frames), start, lambda frame: (np.arange(len(frames[frame])), frames[frame]), **run)
+        order = list(frames)
+        np.save(os.path.join(TRACKING, "cases", name + ".npy"), np.vstack([frames[k] for k in order]))
+        np.save(os.path.join(TRACKING, "cases", name + ".start.npy"), points)
+        if "aside" in options:
+            np.save(os.path.join(TRACKING, "cases", name + ".aside.npy"), options["aside"])
+        out["cases"][name] = {
+            "order": order, "counts": [len(frames[k]) for k in order], "start": start, "box": dict(plain(box), **{"class": box["class"], "instance": box["instance"]}),
+            "options": {k: v for k, v in options.items() if k != "aside"}, "run": run,
+            "found": {str(k): {"pose": r["pose"].tolist(), "ids": r["ids"].tolist(), "iou": r["iou"], "fitness": r["fitness"], "score": r["score"],
+                               "left": r["left"], "merged": r["merged"], "believed": bool(r["believed"])} for k, r in track.results.items()},
+            "boxes": {str(k): plain(track.box_in(k)) for k in track.poses},
+            "extents": {str(k): [v.tolist() for v in e] for k, e in track.extents.items()}}
+    frames = cases["passing"][0]
+    turned = dict(cases["passing"][2], yaw=0.4)
+    out["extent"] = [plain(turned), plain(tracking.extent(turned, frames[3]))]
+    thinned = tracking.thin(frames[3], 0.2)
+    out["thin"] = [int(np.flatnonzero((frames[3] == p).all(axis=1))[0]) for p in thinned]
+    from mapbarber.labels import normals
+    for source, target, reach, limit, shift in ((4, 3, 1.0, None, [-1.2, 0.1, 0.02]), (4, 3, 2.0, 0.2, [-1.2, 0.1, 0.02]),
+                                                (5, 3, 1.0, 0.001, [-2.9, -0.1, 0.0]), (9, 2, 1.0, 0.05, [0.0, 0.0, 0.0])):  # the last: too far
+        move, fitness, rms = tracking.register(frames[source] + shift, frames[target], normals(frames[target], 12)[0], reach, turn_limit=limit)
+        out["register"].append({"source": source, "target": target, "shift": shift, "reach": reach, "limit": limit,
+                                "move": move.tolist(), "fitness": fitness, "rms": rms if np.isfinite(rms) else None})
+
+    # the demo street, its start frames labeled from the boxes the scene was made of
+    sys.path.insert(0, os.path.join(os.path.dirname(demo), "..", "tools"))
+    from make_demo import street_boxes
+    street = os.path.join(TRACKING, "street")
+    shutil.copytree(os.path.join(demo, "velodyne"), os.path.join(street, "velodyne"))
+    for name in ("poses.txt", "labels.yaml"):
+        shutil.copy(os.path.join(demo, name), street)
+    from mapbarber import datasets, formats
+    sequence = datasets.open_sequence(street)
+    numbers = {}
+    for index in (0, 5, 15):  # 0: all that stands near; 5: the walker again; 15: a parked car and the car driving up
+        xyz, _ = sequence.load(index)
+        pose = sequence.poses[index]
+        world = xyz @ pose[:3, :3].T + pose[:3, 3]
+        cls, inst, made = np.zeros(len(xyz), np.uint16), np.zeros(len(xyz), np.uint32), []
+        for x0, x1, y0, y1, z0, z1, kind in street_boxes(index):
+            if kind not in (4, 5, 7, 8) or (index == 5 and kind != 7) or (index == 15 and not (kind == 8 or x0 == 31)):
+                continue
+            mine = np.all((world >= np.array([x0, y0, max(z0, 0.16)]) - 0.06) & (world <= np.array([x1, y1, z1]) + 0.06), axis=1)
+            if mine.sum() < 10:
+                continue
+            number = numbers.setdefault((kind, 0 if kind in (7, 8) else x0), len(numbers) + 1)
+            cls[mine], inst[mine] = kind, number
+            made.append(dict(boxes.fit(xyz[mine], cls=kind, instance=number, gap=0.5), key=True))
+        os.makedirs(os.path.dirname(sequence.label_path(index)), exist_ok=True)
+        os.makedirs(os.path.dirname(sequence.box_path(index)), exist_ok=True)
+        formats.write_label_file(sequence.label_path(index), cls, inst)
+        from mapbarber.labels import ClassList
+        boxes.save(sequence.box_path(index), made, ClassList.load(sequence.class_file), sequence.names[index])
+
+    def state(head):
+        return {"said": [str(head.said), head.said.values],
+                "boxes": {str(k): copy.deepcopy(head._boxes_of(k)) for k in head.frame_ids},
+                "labels": {str(k): {"labeled": np.flatnonzero(head.frame(k)[0]).tolist(),
+                                    "cls": head.frame(k)[0][head.frame(k)[0] > 0].tolist(), "inst": head.frame(k)[1][head.frame(k)[0] > 0].tolist(),
+                                    "pending": np.flatnonzero(head.frame(k)[2]).tolist()} for k in head.frame_ids}}
+
+    shown = list(range(16))
+    for name, direction in (("forwards", 1), ("backwards", -1)):
+        head = Headless(street, shown)
+        head.track_boxes(direction)
+        out["street"][name] = state(head)
+    head = Headless(street, shown)
+    head.track_boxes(1)
+    walker = next(n for (kind, _), n in numbers.items() if kind == 7)
+    at = next(i for i, box in enumerate(head._boxes_of(9)) if box["instance"] == walker)
+    box = head.box_store[9][at]  # corrected by hand in the middle: carried both ways
+    box["size"], box["yaw"] = [0.7, 0.6, 1.7], box["yaw"] + 0.1
+    head.active_box = (9, at)
+    head.track_again()
+    out["street"]["again"] = dict(state(head), frame=9, instance=walker)
+    head = Headless(street, shown[3:5])
+    head.track_boxes(1)
+    out["street"]["nothing"] = state(head)
+    with open(os.path.join(TRACKING, "expected.json"), "w") as f:
+        json.dump(out, f)
+    for name in ("forwards", "backwards", "again", "nothing"):
+        print("  street", name, out["street"][name]["said"], {k: len(v) for k, v in out["street"][name]["boxes"].items()})
+    for name, case in out["cases"].items():
+        print("  case", name, {k: (len(v["ids"]), round(v["score"], 3), v["merged"]) for k, v in case["found"].items()})
+    print(f"tracking -> {TRACKING}")
+
+
+if __name__ == "__main__":
+    make_tracking()
+
+
+# ---- labeling by hand: the editor's own functions called one after the other on the demo street (tests/golden/editing)
+
+EDITING = os.path.join(os.path.dirname(ROOT), "editing")
+
+
+class _Matrix:
+    def __init__(self, values):
+        self.values = values
+
+    def GetElement(self, row, column):
+        return float(self.values[row, column])
+
+
+class _View:
+    """What scene.Viewport.rectangle_hits asks of VTK, for a camera given by eye, focus and up."""
+
+    def __init__(self, eye, focus, up, width, height, angle=30.0):
+        self.eye, self.size, self.angle, self.renderer = np.asarray(eye, float), (width, height), angle, self
+        self.ahead = np.asarray(focus, float) - self.eye
+        self.ahead /= np.linalg.norm(self.ahead)
+        side = np.cross(self.ahead, up)
+        side /= np.linalg.norm(side)
+        turn = self.turn = np.array([side, np.cross(side, self.ahead), -self.ahead])
+        view = np.eye(4)
+        view[:3, :3], view[:3, 3] = turn, -turn @ self.eye
+        f = 1.0 / np.tan(np.radians(angle) / 2)
+        self.matrix = np.array([[f * height / width, 0, 0, 0], [0, f, 0, 0], [0, 0, -1, -0.2], [0, 0, -1, 0]]) @ view
+
+    def ray(self, x, y):
+        """Through a screen position (y upwards), from the eye."""
+        f = np.tan(np.radians(self.angle) / 2) * 2 / self.size[1]
+        side, above, back = self.turn
+        way = -back + side * (x - self.size[0] / 2) * f + above * (y - self.size[1] / 2) * f
+        return self.eye, way / np.linalg.norm(way)
+
+    def GetSize(self):
+        return self.size
+
+    def GetActiveCamera(self):
+        return self
+
+    def GetTiledAspectRatio(self):
+        return self.size[0] / self.size[1]
+
+    def GetCompositeProjectionTransformMatrix(self, *_):
+        return _Matrix(self.matrix)
+
+    def GetPosition(self):
+        return self.eye
+
+    def GetDirectionOfProjection(self):
+        return self.ahead
+
+    def pixel_angle(self):
+        return np.radians(self.angle) / self.size[1]
+
+
+def make_editing():
+    import copy
+    from mapbarber.scene import Viewport
+    from headless_labeling import Headless, Value
+    shutil.rmtree(EDITING, ignore_errors=True)
+    work = os.path.join(EDITING, "saved")
+    shutil.copytree(os.path.join(TRACKING, "street"), work)
+    # Only the frames shown have labels: the Python editor numbers new objects past those shown only, and may take the
+    # number of an object of another frame; the C++ editor looks at the whole sequence.
+    for name in ("000005", "000015"):
+        os.remove(os.path.join(work, "labels", name + ".label")), os.remove(os.path.join(work, "boxes", name + ".json"))
+    head = Headless(work, [0, 1, 2, 3])
+    starts = head.frame_starts
+    steps = []
+
+    def split(ids):
+        return {str(f): (ids[(ids >= starts[k]) & (ids < starts[k + 1])] - starts[k]).tolist() for k, f in enumerate(head.frame_ids)}
+
+    def step(what, **how):
+        """Record the state after an operation; labels as the points that differ from the state before."""
+        now = (head.labels.cls.copy(), head.labels.inst.copy(), head.labels.pending.copy())
+        before = getattr(step, "before", None)
+        differ = np.flatnonzero((now[0] != before[0]) | (now[1] != before[1]) | (now[2] != before[2])) if before else np.zeros(0, int)
+        step.before = now
+        steps.append({"do": what, "with": how, "selected": split(np.flatnonzero(head.selected)), "changed": split(differ),
+                      "cls": now[0][differ].tolist(), "inst": now[1][differ].tolist(), "pending": now[2][differ].tolist(),
+                      "boxes": {str(k): copy.deepcopy(head._boxes_of(k)) for k in head.frame_ids}})
+
+    step("start")
+    walker, car, pole = [9.2, 5.4, 1.0], [10.0, 3.0, 0.8], [4.1, 6.5, 2.0]
+    near = lambda centre, radius: head._near(np.array(centre), radius)
+    head.select(near(car, 1.2)); step("select", centre=car, radius=1.2, how="add")
+    head.labels.assign(np.flatnonzero(head.labels.cls == 4)[:40], 0, 0)  # room for protection to leave something
+    step("clear_some", cls=4, first=40)
+    head.select(near(car, 1.5)); step("select", centre=car, radius=1.5, how="add")
+    head.select(near(car, 0.6), "remove"); step("select", centre=car, radius=0.6, how="remove")
+    head.selection_back(); step("selection_back")
+    eye, focus, up = [-12.0, -16.0, 14.0], [12.0, 3.0, 0.5], [0.0, 0.0, 1.0]
+    view = _View(eye, focus, up, 1000, 700)
+    for front in (False, True):
+        a, b = (420.0, 250.0), (640.0, 430.0)
+        found = Viewport.rectangle_hits(view, head.cloud.xyz, (a[0], 700 - a[1]), (b[0], 700 - b[1]), front, 0.10)
+        head.select(found, "replace")
+        step("rectangle", eye=eye, focus=focus, up=up, width=1000, height=700, a=a, b=b, front=front)
+    head.assign_selection(6); step("label_selection", number=6)
+    head.panel_values["rule"] = "all"
+    head.locked_classes = {5}
+    head.select(near(pole, 1.5), "replace"); step("select", centre=pole, radius=1.5, how="replace", rule="all", locked=[5])
+    head.assign_selection(3); step("label_selection", number=3)
+    head.panel_values["rule"], head.panel_values["rule_class"] = "only", 6
+    head.assign(near([12.0, 3.0, 0.5], 4.0), 1); step("label", centre=[12.0, 3.0, 0.5], radius=4.0, number=1, rule="only", rule_class=6)
+    head.panel_values["rule"], head.locked_classes = "unlabeled", set()
+    head.hidden_classes = {1}
+    head.select(near([12.0, 3.0, 0.5], 4.0), "replace"); step("select", centre=[12.0, 3.0, 0.5], radius=4.0, how="replace", rule="unlabeled", locked=[], hidden=[1])
+    head.hidden_classes = set()
+    for mode, centre in (("object", walker), ("object", [31.2, -3.0, 0.9]), ("plane", [6.0, 7.0, 1.5]), ("surface", [8.0, -7.0, 1.0])):
+        at = head.cloud.xyz[np.argmin(((head.cloud.xyz - centre) ** 2).sum(axis=1))]
+        head.gap = Value(0.8 if mode == "surface" else 0.3)
+        head.select(head.smart_ids(at, mode), "replace", review=False)
+        step("smart", mode=mode, point=at.tolist(), gap=head.gap.value(), hidden=[])
+    head.stop_bends = Value(True)
+    head.panel_values["rule"] = "all"
+    at = head.cloud.xyz[np.argmin(((head.cloud.xyz - [10.0, 2.6, 0.9]) ** 2).sum(axis=1))]
+    head.select(head.smart_ids(at, "object"), "replace"); step("smart", mode="object", point=at.tolist(), gap=0.8, bend=30.0, rule="all")
+    head.assign_selection(4); step("label_selection", number=4)
+    head.active_class = 4
+    head.min_points = Value(8)
+    head.boxes_for_class(); step("boxes_for_class", number=4, min_points=8)
+    head.select(near([-5.0, 7.0, 2.0], 2.0), "replace"); step("select", centre=[-5.0, 7.0, 2.0], radius=2.0, how="replace")
+    head.split_instances(); step("split_objects", number=4, min_points=8)
+    head.label_box_from_selection(); step("box_from_selection")
+    head.fit_boxes(); step("boxes_for_objects", min_points=8)
+    key, index = 2, 0
+    head.active_box = (key, index)
+    box = head.box_store[key][index]
+    box["size"] = [1.0, 1.0, 1.0]
+    head.refit_box(); step("refit", frame=key, box=index)
+    head.delete_box(); step("delete_box", frame=key, box=index)
+    number = int(head.labels.inst[head.labels.cls == 4].max())
+    head.dissolve_instance(number); step("dissolve", object=number)
+    head.select(near([-5.0, 7.0, 2.0], 1.0), "replace"); step("select", centre=[-5.0, 7.0, 2.0], radius=1.0, how="replace")
+    head.merge_instance(); step("merge")
+    ids = near([0.0, 0.0, 0.0], 6.0)
+    ids = ids[head.labels.cls[ids] == 0]
+    head.labels.assign(ids, 1, pending=True); step("suggest", centre=[0.0, 0.0, 0.0], radius=6.0, number=1)
+    head.confirm_pending(); step("accept", score=0.6)
+    ids = near([0.0, -7.0, 1.0], 4.0)
+    ids = ids[head.labels.cls[ids] == 0]
+    head.labels.assign(ids, 3, pending=True); step("suggest", centre=[0.0, -7.0, 1.0], radius=4.0, number=3)
+    head.reject_pending(); step("reject")
+    head.next_unlabeled(); step("next_unlabeled", gap=head.gap.value(), rule="all")
+    head._save_frames()
+    shutil.rmtree(os.path.join(work, "velodyne"))
+    with open(os.path.join(EDITING, "expected.json"), "w") as f:
+        json.dump(steps, f)
+    for s in steps:
+        print("  ", s["do"], s["with"].get("mode", ""), "selected", sum(map(len, s["selected"].values())), "changed", sum(map(len, s["changed"].values())),
+              "boxes", {k: len(v) for k, v in s["boxes"].items()})
+    print(f"labeling by hand -> {EDITING}")
+
+
+# ---- reviewing: labels worth a second look, suggestions from frame to frame and from files, points beside boxes
+#      (tests/golden/review)
+
+REVIEW = os.path.join(os.path.dirname(ROOT), "review")
+
+
+class _NoDialog:
+    """Stands in for QProgressDialog."""
+
+    def __init__(self, *_):
+        pass
+
+    wasCanceled = setValue = setWindowModality = lambda self, *_: False
+
+
+def make_review():
+    import copy
+    import tempfile
+    from mapbarber import label_tools
+    from headless_labeling import Headless, Value
+    label_tools.QtWidgets.QProgressDialog = _NoDialog
+    shutil.rmtree(REVIEW, ignore_errors=True)
+    os.makedirs(os.path.join(REVIEW, "predicted"))
+    work = os.path.join(tempfile.mkdtemp(prefix="mapbarber_review_"), "street")
+    shutil.copytree(os.path.join(TRACKING, "street"), work)
+    head = Headless(work, [0, 1, 2, 3])
+    count = len(head.sequence)
+    random = np.random.default_rng(20261214)
+    steps = []
+
+    def everything():
+        return {index: head.frame(index) if index in head.frame_ids else head._frame_labels(index) for index in range(count)}
+
+    def step(what, **how):
+        now = {index: tuple(np.array(part) for part in parts) for index, parts in everything().items()}
+        before, changed = getattr(step, "before", now), {}
+        for index, (cls, inst, pending) in now.items():
+            old = before[index]
+            differ = np.flatnonzero((cls != old[0]) | (inst != old[1]) | (pending != old[2]))
+            if len(differ):
+                changed[str(index)] = {"ids": differ.tolist(), "cls": cls[differ].tolist(), "inst": inst[differ].tolist(), "pending": pending[differ].tolist()}
+        step.before = now
+        starts = head.frame_starts
+        ids = np.flatnonzero(head.selected)
+        steps.append({"do": what, "with": how, "changed": changed,
+                      "selected": {str(f): (ids[(ids >= starts[k]) & (ids < starts[k + 1])] - starts[k]).tolist() for k, f in enumerate(head.frame_ids)},
+                      "boxes": {str(k): copy.deepcopy(head._boxes_of(k)) for k in head.frame_ids}})
+        print("  ", what, how, "selected", len(ids), "changed", {k: len(v["ids"]) for k, v in changed.items()})
+
+    step("start")
+    # an object with a side that got no label, and a slip of the brush that gave its number to points far off
+    car = [box for box in head._boxes_of(0) if box["class"] == 4][0]
+    xyz, start = head.cloud.xyz, head.frame_starts
+    mine = np.flatnonzero((head.labels.inst == car["instance"]) & (np.arange(len(xyz)) < start[1]))
+    far_side = mine[xyz[mine, 0] > np.quantile(xyz[mine, 0], 0.8)]
+    head.labels.assign(far_side, 0, 0)
+    car["size"] = [float(car["size"][0] * 0.7), car["size"][1], car["size"][2]]
+    head.labels.assign(head._near(np.array([6.0, 7.0, 1.5]), 0.4), car["class"], car["instance"])
+    step("write", boxes=True)
+    head.select_strays(); step("strays")
+    head.select_leftovers(); step("leftovers")
+    head.take_leftovers(); step("take_leftovers")
+    # a patchwork of classes with some noise
+    ids = head.cloud.ids()
+    free = ids[head.labels.cls[ids] == 0]
+    for number, (low, high) in {1: (-6.0, 4.0), 2: (4.0, 7.0), 6: (7.0, 12.0)}.items():
+        strip = free[(xyz[free, 0] > low) & (xyz[free, 0] <= high)]
+        head.labels.assign(strip[random.random(len(strip)) < 0.7], number)
+    some = free[random.random(len(free)) < 0.004]
+    head.labels.assign(some, random.choice([1, 2, 3, 6], len(some)).astype(np.uint16))
+    step("write")
+    head.select_disagreeing(); step("disagreeing")
+    head.select_label_islands(); step("islands", gap=head.gap.value(), largest=head.island.value())
+    head.select_conflicts(); step("conflicts", radius=head.frame_radius.value())
+    head.hidden_classes = {2}
+    head.select_conflicts(); step("conflicts", radius=head.frame_radius.value(), hidden=[2])
+    head.select_disagreeing(); step("disagreeing", hidden=[2])
+    head.hidden_classes = set()
+    head.fill_gaps(); step("fill_gaps", radius=head.fill_radius.value())
+    head.propagate_frames(); step("propagate", radius=head.frame_radius.value())
+    # what a model might have said: a file a frame; one of another length, one frame without
+    predicted = os.path.join(REVIEW, "predicted")
+    for index, suffix in ((2, ".label"), (5, ".npz"), (6, ".npy"), (7, ".txt"), (8, ".label")):
+        name, size = head.sequence.names[index], len(head._frame_labels(index)[0]) - (3 if index == 8 else 0)
+        guess = np.where(random.random(size) < 0.5, random.choice([1, 4, 41], size), 0).astype(np.uint16)
+        if suffix == ".label":
+            guess.astype("<u4").tofile(os.path.join(predicted, name + suffix))
+        elif suffix == ".npz":
+            np.savez_compressed(os.path.join(predicted, name + suffix), cls=guess, inst=np.zeros(size, np.uint32))
+        elif suffix == ".npy":
+            np.save(os.path.join(predicted, name + suffix), guess)
+        else:
+            np.savetxt(os.path.join(predicted, name + suffix), guess, fmt="%d")
+    head.load_frame_labels(predicted); step("import")
+    steps[-1]["classes"] = {str(number): head.classes.name(number) for number in head.classes.numbers()}
+    with open(os.path.join(REVIEW, "expected.json"), "w") as f:
+        json.dump(steps, f)
+    shutil.rmtree(os.path.dirname(work))
+    print(f"reviewing -> {REVIEW}")
+
+
+@contextlib.contextmanager
+def tempfile_path(ending):
+    import tempfile
+    with tempfile.TemporaryDirectory() as folder:
+        yield os.path.join(folder, "written." + ending)
+
+
+# ---- voxel maps (tests/golden/voxels)
+
+VOXELS = os.path.join(os.path.dirname(ROOT), "voxels")
+
+
+def make_voxels():
+    from mapbarber import convert, formats, labels, octree
+    from mapbarber.voxels import pack, unpack
+    from headless_labeling import HeadlessVoxels, Value
+    shutil.rmtree(VOXELS, ignore_errors=True)
+    os.makedirs(os.path.join(VOXELS, "files"))
+    random = np.random.default_rng(20261215)
+    inputs = os.path.join(OCTREE, "inputs")
+    arrays, out = {}, {"files": {}, "steps": []}
+
+    # files written after an edit: free space, values and colours of the source stay where nothing was changed
+    for name in ("office_octomap_with_free.bt", "office_color.ot", "room.bt"):
+        keys, size, leaves = octree.read(os.path.join(inputs, name), name[-2:])
+        cells = unpack(keys)
+        gone = keys[(cells[:, 2] > 30) | (random.random(len(keys)) < 0.02)]
+        fresh = np.array([[x, y, z] for x in range(16, 24) for y in range(16, 24) for z in range(40, 48)] + [[-40, 7, 3], [300, -2, -9]])
+        edited = np.union1d(np.setdiff1d(keys, gone), pack(fresh))
+        arrays[name + ".edited"] = edited
+        for ending, write in (("bt", octree.write_bt), ("ot", octree.write_ot)):
+            for what, cells_of in (("same", keys), ("edited", edited)):
+                if name == "room.bt" or what == "edited" or ending == "ot":
+                    with tempfile_path(ending) as path:
+                        write(path, cells_of, size, leaves)
+                        with open(path, "rb") as f:
+                            data = f.read()
+                        out["files"][f"{name}.{what}.{ending}"] = {"bytes": len(data), "md5": hashlib.md5(data).hexdigest(), "resolution": size}
+
+    # an editing session on the room
+    view = _View([3.0, -6.0, 6.5], [3.0, 2.0, 0.6], [0.0, 0.0, 1.0], 1000, 700)
+    work = os.path.join(VOXELS, "room.bt")
+    shutil.copy(os.path.join(inputs, "room.bt"), work)
+    head = HeadlessVoxels(work, view)
+    before = {}
+
+    def step(what, **how):
+        number = len(out["steps"])
+        now = {"map": head.map.occupied, "selected": head.selected.occupied}
+        now["cls"] = head.vlabels.get(now["map"])
+        old = before.get("state", {"map": np.zeros(0, np.int64), "cls": np.zeros(0, np.uint16)})
+        arrays[f"{number}.added"] = np.setdiff1d(now["map"], old["map"]) if before else np.zeros(0, np.int64)
+        arrays[f"{number}.removed"] = np.setdiff1d(old["map"], now["map"]) if before else np.zeros(0, np.int64)
+        arrays[f"{number}.selected"] = now["selected"]
+        labeled = now["cls"] != 0
+        arrays[f"{number}.labeled"], arrays[f"{number}.cls"] = now["map"][labeled], now["cls"][labeled]
+        before["state"] = now
+        out["steps"].append({"do": what, "with": how, "changes": list(head.map.changes()), "visible": int(len(head.visible_keys))})
+        print("  ", what, how, "added", len(arrays[f"{number}.added"]), "removed", len(arrays[f"{number}.removed"]),
+              "selected", len(now["selected"]), "labeled", int(labeled.sum()))
+
+    def click(tool, x, y, brush=1, ctrl=False, plane=0.0):
+        head.brush, head.plane, head.tool = Value(brush), Value(plane), tool
+        head._hover = lambda *_: None
+        head._click(x, view.size[1] - y, ctrl)
+        step("click", tool=tool, x=x, y=y, brush=brush, ctrl=ctrl, plane=plane)
+
+    step("start")
+    click("select", 500.0, 420.0, 5)
+    click("select", 560.0, 300.0, 9)
+    click("select", 505.0, 420.0, 3, ctrl=True)
+    head.selection_back(); step("selection_back")
+    click("add", 430.0, 380.0, 3)
+    click("add", 428.0, 378.0, 5)
+    click("add", 40.0, 660.0, 4, plane=0.32)
+    click("delete", 610.0, 350.0, 7)
+    for front in (True, False):
+        head.front_only = Value(front)
+        head._rectangle_parts = None
+        a, b = (380.0, 250.0), (640.0, 470.0)
+        head.hover_actor = type("H", (), {"VisibilityOff": lambda _: None})()
+        head.clear_selection()
+        head._rectangle((a[0], 700 - a[1]), (b[0], 700 - b[1]), False); step("rectangle", a=a, b=b, front=front)
+    head.delete_selection(); step("delete_selection")
+    head.undo(); step("undo")
+    head.redo(); step("redo")
+    head.undo(); step("undo")
+    head.slice.on, head.slice.axis, head.slice.at, head.slice.keep = True, 2, 1.013, "below"
+    head.filters_changed(); step("slice", on=True, axis=2, at=1.013, keep="below", tilt=[0.0, 0.0], centre=[0.0, 0.0, 0.0])
+    click("select", 500.0, 330.0, 5)
+    head.slice.tilt, head.slice.centre, head.slice.keep = (20.0, -10.0), np.array([3.0, 2.0, 1.2]), "above"
+    head.filters_changed(); step("slice", on=True, axis=2, at=1.013, keep="above", tilt=[20.0, -10.0], centre=[3.0, 2.0, 1.2])
+    head.select_all(); step("select_all")
+    head.invert_selection(); step("invert")
+    head.slice.on = False
+    head.ranges.low, head.ranges.high = np.array([1.0, 0.5, 0.2]), np.array([5.0, 3.5, 1.9])
+    head.filters_changed(); step("range", on=False, axis=2, at=1.013, keep="above", tilt=[20.0, -10.0], centre=[3.0, 2.0, 1.2], low=[1.0, 0.5, 0.2], high=[5.0, 3.5, 1.9])
+    head.box.low, head.box.high = np.array([1.5, 1.0, 0.1]), np.array([2.5, 2.02, 0.83])
+    head.box_select(); step("box_select", low=[1.5, 1.0, 0.1], high=[2.5, 2.02, 0.83])
+    head.box_fill(); step("box_fill", low=[1.5, 1.0, 0.1], high=[2.5, 2.02, 0.83])
+    head.box.low, head.box.high = np.array([1.7, 1.2, 0.1]), np.array([2.2, 1.8, 0.6])
+    head.box_delete(); step("box_delete", low=[1.7, 1.2, 0.1], high=[2.2, 1.8, 0.6])
+    everywhere = np.full(3, 1e6)
+    head.ranges.low, head.ranges.high = -everywhere, everywhere
+    head.filters_changed(); step("range", on=False, axis=2, at=1.013, keep="above", tilt=[20.0, -10.0], centre=[3.0, 2.0, 1.2], low=(-everywhere).tolist(), high=everywhere.tolist())
+    for size in (1, 60):
+        keys, count = head.map.islands(size)
+        head.select(keys, "replace"); step("islands", size=size, count=count)
+    head.label_mode = True
+    head.clear_selection(); step("label_mode")
+    head.active_class = 3
+    click("label", 500.0, 420.0, 9)
+    head.active_class = 5
+    click("label", 520.0, 420.0, 15)
+    head.protect = Value(False)
+    step("protect", on=False)
+    click("label", 530.0, 420.0, 5)
+    click("label", 500.0, 420.0, 3, ctrl=True)
+    head.protect = Value(True)
+    step("protect", on=True)
+    click("select", 500.0, 400.0, 31)
+    head.assign_selection(2); step("label_selection", number=2)
+    for mode, bends in (("object", False), ("object", True), ("plane", True), ("surface", True)):
+        head.smart_box, head.stop_bends = Value(mode), Value(bends)
+        for x, y in ((610.0, 350.0), (300.0, 400.0)):
+            head.clear_selection()
+            hit = head.pick(*view.ray(x, view.size[1] - y))
+            head._smart_click(x, view.size[1] - y, False)
+            step("smart", mode=mode, bends=bends, x=x, y=y, flatness=head.flatness.value(), hit=[int(v) for v in hit[0]], said=str(head.said))
+    head.select_voxel_class(); step("select_class", number=head.active_class)
+    head.undo(); step("undo")
+    head.redo(); step("redo")
+    centres = {}
+    for x in range(20, 1000, 70):
+        for y in range(20, 700, 60):
+            hit = head.pick(*view.ray(float(x), 700.0 - y))
+            centres[f"{x},{y}"] = None if hit is None else [int(v) for v in hit[0]] + [int(hit[1]), int(hit[2])]
+    out["picks"] = centres
+
+    # points -> voxels with votes, edits in the map, and back to points
+    sequence = os.path.join(TRACKING, "street")
+    xyz, table = formats.read_cloud(os.path.join(sequence, "velodyne", "000000.bin"))
+    cls, inst = formats.read_label_file(os.path.join(sequence, "labels", "000000.label"), len(xyz))
+    cls[(cls == 0) & (xyz[:, 2] < -1.4)] = 1
+    cls[(cls == 0) & (random.random(len(cls)) < 0.2)] = 2
+    classes = labels.ClassList.load(os.path.join(sequence, "labels.yaml"))
+    size, outside = 0.25, cls == 2
+    keys, winner, purity = convert.vote_voxels(xyz[~outside], cls[~outside], size, classes)
+    from mapbarber.voxels import VoxelMap
+    document, votes = VoxelMap(convert.points_to_voxels(xyz[~outside], size), size), labels.VoxelLabels(keys, winner, purity)
+    gone, changed = document.occupied[::7], document.occupied[3::11]
+    document.apply(add=pack(np.array([[2, 3, 20], [2, 3, 21]])), remove=gone)
+    votes.set(changed, 6)
+    back = convert.restore(xyz, table, size, document, cls, inst, votes, outside)
+    arrays.update({"cloud.cls": cls, "cloud.inst": inst, "vote.keys": keys, "vote.cls": winner, "vote.purity": purity, "map.gone": gone, "map.changed": changed,
+                   "back.xyz": back["xyz"].ravel(), "back.cls": back["cls"], "back.inst": back["inst"], "back.intensity": np.asarray(back["table"]["intensity"], np.float32),
+                   "mixed": votes.mixed(document.occupied, 0.9)})
+    out["convert"] = {"size": size, **{k: back[k] for k in ("relabeled", "relabeled_voxels", "dropped", "added")}}
+    np.savez_compressed(os.path.join(VOXELS, "arrays.npz"), **arrays)
+    with open(os.path.join(VOXELS, "expected.json"), "w") as f:
+        json.dump(out, f, indent=1)
+    print(f"{len(out['files'])} octree files, {len(out['steps'])} steps -> {VOXELS}")
+
+
+# ---- editing points: deleting, filters, cutting, and saving every field of what is left (tests/golden/points)
+
+POINTS = os.path.join(os.path.dirname(ROOT), "points")
+
+
+def make_points():
+    from mapbarber import formats
+    from headless_labeling import HeadlessCloud, Value
+    shutil.rmtree(POINTS, ignore_errors=True)
+    os.makedirs(os.path.join(POINTS, "saved"))
+    random = np.random.default_rng(20261216)
+    xyz, _ = formats.read_cloud(os.path.join(TRACKING, "street", "velodyne", "000000.bin"))
+    cls, inst = formats.read_label_file(os.path.join(TRACKING, "street", "labels", "000000.label"), len(xyz))
+    near = np.flatnonzero((np.abs(xyz[:, 0] - 8) < 12) & (np.abs(xyz[:, 1]) < 9))
+    table = np.zeros(len(near) + 6, [("x", "<f4"), ("y", "<f4"), ("z", "<f4"), ("intensity", "<f4"), ("ring", "<u2"), ("time", "<f8"), ("label", "<u2"), ("instance", "<u4")])
+    for a, axis in enumerate("xyz"):
+        table[axis][:-6] = xyz[near, a]
+        table[axis][-6:-1] = [[30.0, 31.0, 32.5, 34.0, 36.0], [5.0] * 5, [3.0, 3.5, 4.0, 4.5, 5.0]][a]  # far off: noise
+    table["x"][-1] = np.nan  # a hole in an organised cloud
+    table["intensity"], table["ring"], table["time"] = random.random(len(table)), random.integers(0, 64, len(table)), 1.7e9 + np.arange(len(table)) * 1e-5
+    table["label"][:-6], table["instance"][:-6] = cls[near], inst[near]
+    source = os.path.join(POINTS, "cloud.pcd")
+    formats.save_cloud(source, np.column_stack([table[a] for a in "xyz"]), table, "pcd")
+    view = _View([2.0, -14.0, 9.0], [9.0, 1.0, 0.0], [0.0, 0.0, 1.0], 1000, 700)
+    head = HeadlessCloud(source, view)
+    arrays, steps, before = {}, [], {}
+
+    def step(what, **how):
+        number, now = len(steps), head.cloud.alive.copy()
+        old = before.get("alive", now)
+        arrays[f"{number}.removed"], arrays[f"{number}.back"] = np.flatnonzero(old & ~now), np.flatnonzero(now & ~old)
+        arrays[f"{number}.selected"] = np.flatnonzero(head.selected)
+        before["alive"] = now
+        steps.append({"do": what, "with": how, "unsaved": head.cloud.removed(), "visible": len(head.visible_ids)})
+        print("  ", what, how, "removed", len(arrays[f"{number}.removed"]), "back", len(arrays[f"{number}.back"]), "selected", len(arrays[f"{number}.selected"]),
+              "visible", steps[-1]["visible"])
+
+    step("start")
+    car = [10.0, 3.0, 0.8]
+    head.select(head._near(np.array(car), 1.5)); step("select", centre=car, radius=1.5, how="add")
+    head.select(head._near(np.array(car), 0.5), "remove"); step("select", centre=car, radius=0.5, how="remove")
+    head.delete_selection(); step("delete_selection")
+    head.remove(head._near(np.array([4.1, 6.5, 2.0]), 0.8), "tool_delete"); step("delete", centre=[4.1, 6.5, 2.0], radius=0.8)
+    head.undo(); step("undo")
+    head.select_outliers(); step("outliers", neighbours=16, ratio=2.0)
+    head.delete_selection(); step("delete_selection")
+    head.select_sparse(); step("sparse", radius=0.1, minimum=4)
+    head.sparse_radius, head.sparse_min = Value(0.25), Value(3)
+    head.select_sparse(); step("sparse", radius=0.25, minimum=3)
+    head.delete_selection(); step("delete_selection")
+    for wanted in (False, True):
+        head.select_ground(wanted); step("ground", wanted=wanted, cell=0.5, slope=15.0, tolerance=0.15)
+    head.leaf = Value(0.2)
+    head.thin_out(); step("thin_out", leaf=0.2)
+    for front in (True, False):
+        a, b = (420.0, 250.0), (640.0, 430.0)
+        head.front_only = Value(front)
+        head.clear_selection()
+        head._rectangle((a[0], 700 - a[1]), (b[0], 700 - b[1]), False); step("rectangle", a=a, b=b, front=front, tolerance=0.02)
+    head.slice.on, head.slice.axis, head.slice.at, head.slice.keep = True, 0, 8.0, "above"
+    step("clip", on=True, axis=0, at=8.0, keep="above", tilt=[0.0, 0.0], centre=[0.0, 0.0, 0.0])
+    head.select_all(); step("select_all")
+    head.slice.tilt, head.slice.centre = (0.0, 25.0), np.array([8.0, 0.0, 0.0])
+    head.ranges.low, head.ranges.high = np.array([-50.0, -50.0, -1.5]), np.array([50.0, 50.0, 3.0])
+    step("clip", on=True, axis=0, at=8.0, keep="above", tilt=[0.0, 25.0], centre=[8.0, 0.0, 0.0], low=[-50.0, -50.0, -1.5], high=[50.0, 50.0, 3.0])
+    head.clear_selection()
+    head.select_all(); step("select_all")
+    head.invert_selection(); step("invert")
+    head.box.set([8.0, 1.0, -1.0], [12.0, 5.0, 1.0])
+    head.box_select(); step("box_select", low=[8.0, 1.0, -1.0], high=[12.0, 5.0, 1.0])
+    head.box_delete(); step("box_delete", low=[8.0, 1.0, -1.0], high=[12.0, 5.0, 1.0])
+    head.slice.on = False
+    head.ranges.low, head.ranges.high = np.full(3, -1e6), np.full(3, 1e6)
+    step("clip", on=False, axis=0, at=8.0, keep="above", tilt=[0.0, 25.0], centre=[8.0, 0.0, 0.0])
+    head.undo(); step("undo")
+    head.redo(); step("redo")
+    head.box.set([-2.0, -8.0, -3.0], [18.0, 8.0, 4.0])
+    head.box_delete_outside(); step("box_delete_outside", low=[-2.0, -8.0, -3.0], high=[18.0, 8.0, 4.0])
+    files = {}
+    for name in ("left.pcd", "left.ply", "left.xyz", "left.csv", "left.bin", "left.npy"):
+        head._write_labeled(os.path.join(POINTS, "saved", name), None)
+        files[name] = len(head.cloud)
+    np.savez_compressed(os.path.join(POINTS, "arrays.npz"), **arrays)
+    with open(os.path.join(POINTS, "expected.json"), "w") as f:
+        json.dump({"steps": steps, "files": files, "points": len(table)}, f, indent=1)
+    print(f"{len(steps)} steps, {len(files)} files -> {POINTS}")
+
+
+# ---- 2D occupancy grids (tests/golden/grids)
+
+GRIDS = os.path.join(os.path.dirname(ROOT), "grids")
+
+
+def make_grids():
+    from mapbarber import convert, grid, labels, octree
+    from mapbarber.grid import FREE, OCCUPIED, UNKNOWN
+    from mapbarber.voxels import unpack
+    shutil.rmtree(GRIDS, ignore_errors=True)
+    os.makedirs(os.path.join(GRIDS, "inputs"))
+    os.makedirs(os.path.join(GRIDS, "saved"))
+    random = np.random.default_rng(20261217)
+
+    def give(name, text, pixels=None, image=None):
+        with open(os.path.join(GRIDS, "inputs", name), "w") as f:
+            f.write(text)
+        if pixels is not None:
+            grid.write_pgm(os.path.join(GRIDS, "inputs", image), pixels)
+
+    # walls, rooms, soft greys a mapper leaves, and unknown space around
+    shades = np.full((90, 130), 205, np.uint8)
+    shades[8:80, 10:118] = 254
+    shades[8:11, 10:118] = shades[77:80, 10:118] = shades[8:80, 10:13] = shades[8:80, 115:118] = 0
+    shades[8:60, 60:62], shades[40:48, 60:62] = 0, 254
+    soft = random.random(shades.shape)
+    shades[(soft < 0.03) & (shades == 254)] = 240
+    shades[(soft > 0.985) & (shades == 254)] = 10
+    shades[(soft > 0.97) & (soft < 0.975) & (shades == 0)] = 60
+    give("office.yaml", "image: office.pgm  # the picture\nmode: trinary\nresolution: 0.050000\norigin: [-3.25, -2.5, 0.0]\nnegate: 0\noccupied_thresh: 0.65\nfree_thresh: 0.196\n", shades, "office.pgm")
+    give("turned.yaml", "image: 'turned #1.pgm'\nresolution: 0.1\norigin: [1.5, -0.75, 0.3]\nnegate: 1\noccupied_thresh: 0.6\nfree_thresh: 0.3\n", 255 - shades[::2, ::2], "turned #1.pgm")
+    raw = np.where(shades == 205, 255, np.where(shades < 100, 100, 0)).astype(np.uint8)
+    raw[20:24, 20:30] = [0, 10, 19, 20, 50, 65, 66, 80, 100, 101]
+    give("raw.yaml", "image: raw.pgm\nmode: raw\nresolution: 0.05\norigin: [0, 0, 0]\nnegate: 0\noccupied_thresh: 0.65\nfree_thresh: 0.196\n", raw, "raw.pgm")
+    with open(os.path.join(GRIDS, "inputs", "text.pgm"), "wb") as f:  # ASCII, sixteen grey levels, no description
+        f.write(b"P2\n# by hand\n6 4\n15\n" + b"\n".join(b" ".join(str(v).encode() for v in row) for row in random.integers(0, 16, (4, 6))) + b"\n")
+    with open(os.path.join(GRIDS, "inputs", "wide.pgm"), "wb") as f:  # two bytes a pixel
+        f.write(b"P5 8 5 1000\n" + random.integers(0, 1001, (5, 8)).astype(">u2").tobytes())
+    bad = {"no_image.yaml": "resolution: 0.05\n", "zero.yaml": "image: office.pgm\nresolution: 0.0\n", "gone.yaml": "image: nowhere.pgm\nresolution: 0.05\n"}
+    for name, text in bad.items():
+        give(name, text)
+    with open(os.path.join(GRIDS, "inputs", "short.pgm"), "wb") as f:
+        f.write(b"P5\n20 20\n255\n" + bytes(100))
+
+    arrays, out = {}, {"read": {}, "steps": [], "angles": [], "shapes": [], "bad": sorted(bad) + ["short.pgm"]}
+    for name in ("office.yaml", "office.pgm", "turned.yaml", "raw.yaml", "text.pgm", "wide.pgm"):
+        read = grid.load(os.path.join(GRIDS, "inputs", name))
+        arrays["read." + name] = read.cells
+        out["read"][name] = {"resolution": read.resolution, "origin": list(read.origin), "counts": read.counts()}
+        grid.save(os.path.join(GRIDS, "saved", os.path.splitext(name)[0] + "_again.yaml"), read)  # untouched: every grey stays
+
+    def session(name, operations):
+        document = grid.load(os.path.join(GRIDS, "inputs", name))
+        for what, how in operations:
+            before = document.snapshot()
+            answer = None
+            if what in ("undo", "redo"):
+                getattr(document, what)()
+            elif what == "info":
+                document.resolution, document.origin = how["resolution"], tuple(how["origin"])
+            else:
+                answer = getattr(document, what)(*how["args"])
+            changed = None if what in ("undo", "redo") else document.commit(before)
+            number = len(out["steps"])
+            arrays[f"{number}.cells"] = document.cells.copy()
+            out["steps"].append({"map": name, "do": what, "with": how, "changed": changed, "answer": answer, "resolution": document.resolution,
+                                 "origin": list(document.origin), "dirty": document.dirty})
+            print("  ", name, what, how, "changed", changed, "answer", answer, "counts", document.counts())
+        grid.save(os.path.join(GRIDS, "saved", os.path.splitext(name)[0] + "_edited.yaml"), document)
+
+    session("office.yaml", [
+        ("stamp", {"args": [30, 40, 5, OCCUPIED]}), ("stamp", {"args": [1, 2, 4, FREE]}), ("stamp", {"args": [-9, 200, 3, FREE]}),
+        ("line", {"args": [[10, 20], [55, 97], 3, OCCUPIED]}), ("line", {"args": [[70, 100], [66, 14], 1, UNKNOWN]}), ("line", {"args": [[5, 5], [5, 5], 2, OCCUPIED]}),
+        ("rectangle", {"args": [[60, 70], [50, 90], FREE]}), ("rectangle", {"args": [[-5, -5], [3, 3], OCCUPIED]}),
+        ("flood", {"args": [20, 80, UNKNOWN]}), ("flood", {"args": [500, 2, FREE]}), ("undo", {}), ("redo", {}), ("undo", {}),
+        ("clear_speckles", {"args": [4]}), ("undo", {}), ("redo", {}),
+        ("trim", {"args": []}), ("trim", {"args": []}), ("undo", {}), ("redo", {}),
+        ("info", {"resolution": 0.1, "origin": [1.0, 2.0, 0.5]}), ("stamp", {"args": [3, 3, 3, OCCUPIED]})])
+    session("turned.yaml", [("line", {"args": [[2, 3], [40, 60], 2, OCCUPIED]}), ("trim", {"args": []}), ("rectangle", {"args": [[1, 1], [8, 4], UNKNOWN]})])
+    session("raw.yaml", [("flood", {"args": [40, 30, OCCUPIED]}), ("stamp", {"args": [10, 10, 7, FREE]})])
+    for start, end in (((0, 0), (3, 7)), ((5, 5), (1, 9)), ((2, 2), (2, 2)), ((4, 4), (-6, 5)), ((0, 0), (5, 12)), ((9, 1), (2, 3))):
+        out["angles"].append([list(start), list(end), [int(v) for v in grid.snap_angle(start, end)]])
+        for square in (False, True):
+            for centred in (False, True):
+                out["shapes"].append([list(start), list(end), square, centred, [[int(v) for v in c] for c in grid.shape_corners(start, end, square, centred)]])
+    where = grid.load(os.path.join(GRIDS, "inputs", "turned.yaml"))
+    out["places"] = [[r, c, [float(v) for v in where.world(r, c)], [int(v) for v in where.cell_at(*where.world(r, c))]] for r, c in ((0, 0), (10, 3), (44, 64), (-2, 70))]
+
+    # between the kinds of map: walls from cells, also turned; a floor plan from a labeled voxel map
+    for name in ("office.yaml", "turned.yaml"):
+        arrays["walls." + name], _ = convert.grid_to_voxels(grid.load(os.path.join(GRIDS, "inputs", name)), 0.42)
+    keys, size = octree.read_bt(os.path.join(OCTREE, "inputs", "room.bt"))
+    height = (unpack(keys)[:, 2] + 0.5) * size
+    cls = np.where(height < 0.06, 1, np.where(height > 1.9, 3, 0)).astype(np.uint16)
+    classes = labels.ClassList("blank")
+    classes.set(1, "floor", role=labels.FREE_ROLE), classes.set(3, "noise", role=labels.IGNORE)
+    arrays["plan.keys"], arrays["plan.cls"] = keys, cls
+    for number, (low, high, empty) in enumerate(((0.1, 1.5, UNKNOWN), (-1.0, 3.0, FREE))):
+        obstacles, free = convert.split_by_role(keys, cls, classes)
+        made = convert.voxels_to_grid(obstacles, size, low, high, empty, free)
+        arrays[f"plan.{number}"] = made.cells
+        out.setdefault("plans", []).append({"low": low, "high": high, "empty": empty, "origin": list(made.origin), "resolution": made.resolution})
+    np.savez_compressed(os.path.join(GRIDS, "arrays.npz"), **arrays)
+    with open(os.path.join(GRIDS, "expected.json"), "w") as f:
+        json.dump(out, f, indent=1)
+    print(f"{len(out['read'])} maps, {len(out['steps'])} steps -> {GRIDS}")
+
+
+if __name__ == "__main__":
+    make_editing()

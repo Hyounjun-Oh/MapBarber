@@ -24,6 +24,7 @@ public:
 
     std::span<const KittiPoint> points() const noexcept { return points_; }
     std::size_t size() const noexcept { return points_.size(); }
+    void let_go() const noexcept { file_.let_go(); }  // see MappedFile
 
 private:
     memory::MappedFile file_;

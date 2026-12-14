@@ -1,0 +1,326 @@
+{
+ "steps": [
+  {
+   "do": "start",
+   "with": {},
+   "unsaved": 0,
+   "visible": 7156
+  },
+  {
+   "do": "select",
+   "with": {
+    "centre": [
+     10.0,
+     3.0,
+     0.8
+    ],
+    "radius": 1.5,
+    "how": "add"
+   },
+   "unsaved": 0,
+   "visible": 7156
+  },
+  {
+   "do": "select",
+   "with": {
+    "centre": [
+     10.0,
+     3.0,
+     0.8
+    ],
+    "radius": 0.5,
+    "how": "remove"
+   },
+   "unsaved": 0,
+   "visible": 7156
+  },
+  {
+   "do": "delete_selection",
+   "with": {},
+   "unsaved": 30,
+   "visible": 7126
+  },
+  {
+   "do": "delete",
+   "with": {
+    "centre": [
+     4.1,
+     6.5,
+     2.0
+    ],
+    "radius": 0.8
+   },
+   "unsaved": 38,
+   "visible": 7118
+  },
+  {
+   "do": "undo",
+   "with": {},
+   "unsaved": 30,
+   "visible": 7126
+  },
+  {
+   "do": "outliers",
+   "with": {
+    "neighbours": 16,
+    "ratio": 2.0
+   },
+   "unsaved": 30,
+   "visible": 7126
+  },
+  {
+   "do": "delete_selection",
+   "with": {},
+   "unsaved": 105,
+   "visible": 7051
+  },
+  {
+   "do": "sparse",
+   "with": {
+    "radius": 0.1,
+    "minimum": 4
+   },
+   "unsaved": 105,
+   "visible": 7051
+  },
+  {
+   "do": "sparse",
+   "with": {
+    "radius": 0.25,
+    "minimum": 3
+   },
+   "unsaved": 105,
+   "visible": 7051
+  },
+  {
+   "do": "delete_selection",
+   "with": {},
+   "unsaved": 1260,
+   "visible": 5896
+  },
+  {
+   "do": "ground",
+   "with": {
+    "wanted": false,
+    "cell": 0.5,
+    "slope": 15.0,
+    "tolerance": 0.15
+   },
+   "unsaved": 1260,
+   "visible": 5896
+  },
+  {
+   "do": "ground",
+   "with": {
+    "wanted": true,
+    "cell": 0.5,
+    "slope": 15.0,
+    "tolerance": 0.15
+   },
+   "unsaved": 1260,
+   "visible": 5896
+  },
+  {
+   "do": "thin_out",
+   "with": {
+    "leaf": 0.2
+   },
+   "unsaved": 3823,
+   "visible": 3333
+  },
+  {
+   "do": "rectangle",
+   "with": {
+    "a": [
+     420.0,
+     250.0
+    ],
+    "b": [
+     640.0,
+     430.0
+    ],
+    "front": true,
+    "tolerance": 0.02
+   },
+   "unsaved": 3823,
+   "visible": 3333
+  },
+  {
+   "do": "rectangle",
+   "with": {
+    "a": [
+     420.0,
+     250.0
+    ],
+    "b": [
+     640.0,
+     430.0
+    ],
+    "front": false,
+    "tolerance": 0.02
+   },
+   "unsaved": 3823,
+   "visible": 3333
+  },
+  {
+   "do": "clip",
+   "with": {
+    "on": true,
+    "axis": 0,
+    "at": 8.0,
+    "keep": "above",
+    "tilt": [
+     0.0,
+     0.0
+    ],
+    "centre": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "unsaved": 3823,
+   "visible": 242
+  },
+  {
+   "do": "select_all",
+   "with": {},
+   "unsaved": 3823,
+   "visible": 242
+  },
+  {
+   "do": "clip",
+   "with": {
+    "on": true,
+    "axis": 0,
+    "at": 8.0,
+    "keep": "above",
+    "tilt": [
+     0.0,
+     25.0
+    ],
+    "centre": [
+     8.0,
+     0.0,
+     0.0
+    ],
+    "low": [
+     -50.0,
+     -50.0,
+     -1.5
+    ],
+    "high": [
+     50.0,
+     50.0,
+     3.0
+    ]
+   },
+   "unsaved": 3823,
+   "visible": 273
+  },
+  {
+   "do": "select_all",
+   "with": {},
+   "unsaved": 3823,
+   "visible": 273
+  },
+  {
+   "do": "invert",
+   "with": {},
+   "unsaved": 3823,
+   "visible": 273
+  },
+  {
+   "do": "box_select",
+   "with": {
+    "low": [
+     8.0,
+     1.0,
+     -1.0
+    ],
+    "high": [
+     12.0,
+     5.0,
+     1.0
+    ]
+   },
+   "unsaved": 3823,
+   "visible": 273
+  },
+  {
+   "do": "box_delete",
+   "with": {
+    "low": [
+     8.0,
+     1.0,
+     -1.0
+    ],
+    "high": [
+     12.0,
+     5.0,
+     1.0
+    ]
+   },
+   "unsaved": 3836,
+   "visible": 260
+  },
+  {
+   "do": "clip",
+   "with": {
+    "on": false,
+    "axis": 0,
+    "at": 8.0,
+    "keep": "above",
+    "tilt": [
+     0.0,
+     25.0
+    ],
+    "centre": [
+     8.0,
+     0.0,
+     0.0
+    ]
+   },
+   "unsaved": 3836,
+   "visible": 3320
+  },
+  {
+   "do": "undo",
+   "with": {},
+   "unsaved": 3823,
+   "visible": 3333
+  },
+  {
+   "do": "redo",
+   "with": {},
+   "unsaved": 3836,
+   "visible": 3320
+  },
+  {
+   "do": "box_delete_outside",
+   "with": {
+    "low": [
+     -2.0,
+     -8.0,
+     -3.0
+    ],
+    "high": [
+     18.0,
+     8.0,
+     4.0
+    ]
+   },
+   "unsaved": 4382,
+   "visible": 2774
+  }
+ ],
+ "files": {
+  "left.pcd": 2774,
+  "left.ply": 2774,
+  "left.xyz": 2774,
+  "left.csv": 2774,
+  "left.bin": 2774,
+  "left.npy": 2774
+ },
+ "points": 7157
+}

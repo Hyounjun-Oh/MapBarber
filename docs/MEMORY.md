@@ -67,7 +67,7 @@ KITTI raw 2011_09_26_0005, 154 프레임, **18,746,749 점**. 스크립트: `ben
 - 프레임 번호는 점마다 저장하지 않는다(프레임별 연속 구간).
 - 점 상태는 비트, 라벨은 class u16 + object u16 (SemanticKITTI 의 instance 도 16 비트).
 - 읽기만 하는 원본은 mmap 으로 보고, 바뀌는 순간에만 복사(copy-on-edit).
-- 색은 CPU 에 RGB 로 만들지 않는다: class / intensity 스칼라를 올리고 GPU 에서 색표(LUT)로 칠한다. VTK 는 `vtkPointGaussianMapper` 처럼 vertex cell 이 필요 없는 매퍼를 써서 점당 16 B 를 없앤다.
+- 색은 CPU 에 RGB 로 만들지 않는다: class / intensity 스칼라를 올리고 GPU 에서 색표(LUT)로 칠한다. 점은 스캔 파일의 16 B 를 그대로 올리고 CPU 에는 사본을 두지 않는다 (PORTING.md 12절). 바뀌지 않는 버퍼로 만들어 드라이버의 사본도 없앤다.
 
 **임시 메모리와 한도**
 - 한 작업의 임시 배열은 `Category::Scratch` 로 기록하고 작업이 끝나면 함께 해제. 많은 작은 할당은 `std::pmr::monotonic_buffer_resource` 하나로.

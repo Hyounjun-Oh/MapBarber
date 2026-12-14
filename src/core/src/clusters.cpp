@@ -238,10 +238,39 @@ Normals normals(Xyz xyz, std::size_t neighbours, const std::vector<std::uint32_t
     return out;
 }
 
-Indices connected(Xyz xyz, std::size_t seed, double gap, std::optional<double> bend, double surface, std::size_t neighbours) {
+Indices grow(Xyz xyz, std::size_t seed, double step, double angle, double crease) {
+    const std::size_t n = count(xyz);
+    if (n < 2) return {static_cast<std::int64_t>(seed)};
+    const auto surface = normals(xyz);
+    const spatial::KdTree tree(xyz);
+    const double least = std::cos(angle * kDegree);
+    // Only the group of the seed is wanted: spread from it instead of joining every pair of the cloud.
+    std::vector<bool> taken(n, false);
+    Indices out{static_cast<std::int64_t>(seed)};
+    taken[seed] = true;
+    for (std::size_t next = 0; next < out.size(); ++next) {
+        const auto p = static_cast<std::size_t>(out[next]);
+        if (surface.bend[p] > crease) continue;
+        for (const auto q : tree.within(&xyz[3 * p], step)) {
+            if (taken[q] || surface.bend[q] > crease || std::abs(dot(surface.normal[p], surface.normal[q])) < least) continue;
+            taken[q] = true;
+            out.push_back(q);
+        }
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+Indices connected(Xyz xyz, std::size_t seed, double gap, std::optional<double> bend, double surface, std::size_t neighbours, std::span<const std::int64_t> cells) {
     const std::size_t n = count(xyz);
     const std::size_t k = std::min(neighbours, n);
     auto together = [&](const Indices& members) {
+        if (!cells.empty()) {
+            std::vector<std::int64_t> mine;
+            mine.reserve(3 * members.size());
+            for (const auto p : members) mine.insert(mine.end(), cells.begin() + 3 * p, cells.begin() + 3 * p + 3);
+            return cell_components(mine);
+        }
         const auto local = gather(xyz, members);
         return components(local, gap);
     };

@@ -143,6 +143,17 @@ std::array<int, 3> ClassList::rgb(long number) const {
     return number == kUnlabeled ? kUnlabeledRgb : shade(number);
 }
 
+std::vector<std::uint16_t> ClassList::priority() const {
+    auto out = numbers();
+    std::stable_sort(out.begin(), out.end(), [this](auto a, auto b) { return static_cast<int>(find(a)->role) < static_cast<int>(find(b)->role); });
+    return out;
+}
+std::vector<std::uint16_t> ClassList::dominant() const {
+    auto out = numbers();
+    std::erase_if(out, [this](auto number) { return !find(number)->wins; });
+    return out;
+}
+
 std::uint16_t ClassList::next_free() const {
     std::uint16_t number = 1;
     while (items_.count(number)) ++number;

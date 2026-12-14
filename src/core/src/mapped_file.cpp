@@ -57,6 +57,10 @@ void MappedFile::unmap() noexcept {
     size_ = 0;
 }
 
+void MappedFile::let_go() const noexcept {
+    if (address_) ::madvise(address_, size_, MADV_DONTNEED);
+}
+
 void MappedFile::will_read_sequentially() const noexcept {
     if (address_ != nullptr) ::madvise(address_, size_, MADV_SEQUENTIAL);
 }

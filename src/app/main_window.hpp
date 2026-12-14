@@ -1,0 +1,89 @@
+// The main window: tabs, menus, keys and questions. What a document is and what can be done with it lives in its page
+// (page.hpp); menus and toolbar are made for the page on top.
+#pragma once
+
+#include <QDockWidget>
+#include <QElapsedTimer>
+#include <QLabel>
+#include <QMainWindow>
+#include <QMenu>
+#include <QStackedWidget>
+#include <QTabWidget>
+#include <QTimer>
+#include <QToolBar>
+
+#include "cloud_page.hpp"
+#include "grid_page.hpp"
+#include "voxel_page.hpp"
+
+namespace mapbarber::app {
+
+double resident_megabytes();  // of this process
+
+class MainWindow : public QMainWindow {
+    Q_OBJECT
+public:
+    explicit MainWindow(const QString& language = {});
+    ~MainWindow() override;
+
+    // Opens a file, a folder or `folder::sequence` in a tab of its own, or brings up the tab that has it already; asks
+    // which sequence when a dataset holds several. False: failed, and everything is as it was.
+    bool open(const QString& path);
+    bool save();
+    bool close_tab(Page* page);                   // asks about unsaved changes; false: kept
+    void new_voxels(double size);
+    void new_grid(std::size_t columns, std::size_t rows, double resolution);
+    // No dialogs: errors go to the console, questions are answered with yes (tests, pictures).
+    void set_unattended(bool on) { unattended_ = on; }
+    QString last_error() const { return last_error_; }
+
+    Page* page() const;                           // on top; null: nothing is open
+    std::vector<Page*> pages() const;
+    void bring_up(Page* page);
+    // The page on top when it is of that kind, else null.
+    CloudPage* cloud() const { return qobject_cast<CloudPage*>(page()); }
+    VoxelPage* voxels() const { return qobject_cast<VoxelPage*>(page()); }
+    GridPage* grid() const { return qobject_cast<GridPage*>(page()); }
+    Viewport* viewport() const { return cloud() ? &cloud()->viewport() : voxels() ? &voxels()->viewport() : nullptr; }
+    void write_recovery();                        // of all pages; also called every minute
+
+protected:
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
+    void closeEvent(QCloseEvent* event) override;
+
+private:
+    Host host();
+    void set_texts();
+    void set_language(const QString& code);
+    void build_actions();
+    void show_current();                          // another tab, or another mode of it
+    void show_state();                            // title, tab names, buttons that can be pressed
+    void show_status();
+    void add_tab(Page* page);
+    void filled();                                // the page on top has its document now: menus for what that can do
+    bool open_cloud(const QString& given);
+    bool may_discard(Page* page);
+    void fail(const char* title, const QString& why);
+    bool ask(const char* title, const QString& text);
+    bool busy(const QString& title, const std::function<void(const Host::Report&)>& work, const char* failure = "open_failed");
+    void say(const QString& text, int milliseconds = 8000);
+
+    Translator tr_;
+    QStackedWidget *pages_, *sides_;
+    QTabWidget* tabs_;
+    QLabel *welcome_, *numbers_, *memory_;
+    QDockWidget* dock_;
+    QToolBar* toolbar_;
+    QAction *undo_ = nullptr, *redo_ = nullptr, *save_ = nullptr, *label_mode_ = nullptr;
+    std::vector<std::pair<Tool, QAction*>> tools_;
+    std::vector<QMenu*> menus_;
+    std::pair<const Page*, bool> built_for_{nullptr, false};  // page and whether it was labeling
+    QTimer autosave_;
+    QElapsedTimer status_;
+    int busy_ = 0;
+    bool unattended_ = false;
+    QString last_error_;
+};
+
+}  // namespace mapbarber::app

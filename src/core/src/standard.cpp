@@ -29,10 +29,23 @@ std::vector<labels::Box> boxes_of(const frames::Sequence& sequence, std::size_t 
 
 ExportSummary export_standard(const frames::Sequence& sequence, labels::ClassList& classes, const Wanted& wanted,
                               const fs::path& folder, double accept) {
+    Source files;
+    files.labels = [&](std::size_t key, std::size_t, std::size_t&) { return sequence.labels(key); };
+    files.boxes = [&](std::size_t key) { return boxes_of(sequence, key, classes); };
+    return export_standard(sequence, classes, wanted, folder, accept, files);
+}
+
+ExportSummary export_standard(const frames::Sequence& sequence, labels::ClassList& classes, const Wanted& wanted,
+                              const fs::path& folder, double accept, const Source& source) {
+    const fs::path target = fs::weakly_canonical(fs::absolute(folder));
+    for (const auto& scan : sequence.paths())
+        for (const fs::path& at : {fs::weakly_canonical(scan), fs::absolute(scan).lexically_normal()})  // linked scans: both places
+            if (std::mismatch(target.begin(), target.end(), at.begin(), at.end()).first == target.end())
+                throw std::runtime_error(target.string() + " holds the scans themselves; choose another folder to export to");
     ExportSummary summary;
     const std::size_t count = sequence.size();
     std::vector<std::vector<labels::Box>> all_boxes(count);
-    for (std::size_t key = 0; key < count; ++key) all_boxes[key] = boxes_of(sequence, key, classes);  // classes settle first
+    for (std::size_t key = 0; key < count; ++key) all_boxes[key] = source.boxes(key);  // classes settle first
     auto sure = [&](const labels::Box& box) {
         return wanted.pending || box.extra.value("key", false) || box.extra.value("accepted", false) || box.extra.value("score", 1.0) >= accept;
     };
@@ -45,8 +58,9 @@ ExportSummary export_standard(const frames::Sequence& sequence, labels::ClassLis
         scene.emplace(folder / "nuscenes", classes, &sequence, name);
     }
     for (std::size_t key = 0; key < count; ++key) {  // points, frame by frame: only one frame is in memory at a time
+        if (source.progress) source.progress(key, count);
         const auto table = sequence.load(key);
-        const auto own = sequence.labels(key);
+        const auto own = source.labels(key, table.size(), summary.points_left_out);
         const std::string& name = sequence.names()[key];
         const io::Field* field = table.synthetic ? nullptr : table.find("intensity");
         auto xyz = memory::Buffer<double>::uninitialized(3 * table.size(), memory::Category::Scratch);

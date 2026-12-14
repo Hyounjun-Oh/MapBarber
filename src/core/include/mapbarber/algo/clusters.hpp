@@ -37,9 +37,14 @@ struct Normals {
 // From the `neighbours` nearest of every point; `index` (k a point, self first) when already known.
 Normals normals(Xyz xyz, std::size_t neighbours = 12, const std::vector<std::uint32_t>* index = nullptr, std::size_t k = 0);
 
+// The smooth surface around points[seed]: steps up to `step` between points whose normals differ by at most `angle`
+// degrees, never over a crease (labels.grow).
+Indices grow(Xyz xyz, std::size_t seed, double step, double angle, double crease = 0.03);
+
 // Points joined to points[seed] by steps of about `gap`, stopped at sharp bends of wide surfaces (labels.connected).
+// With `cells` (three a point, for voxels) touching cells are joined instead of points within `gap`.
 Indices connected(Xyz xyz, std::size_t seed, double gap, std::optional<double> bend = std::nullopt, double surface = 1.5,
-                  std::size_t neighbours = 12);
+                  std::size_t neighbours = 12, std::span<const std::int64_t> cells = {});
 // `picked` plus the candidates that hang on to it by steps shorter than `reach` (labels.with_feet).
 Indices with_feet(Xyz xyz, Indices picked, Indices candidates, double reach);
 
