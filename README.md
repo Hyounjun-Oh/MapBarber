@@ -78,3 +78,8 @@ feather files of Argoverse 2); for the window Qt ≥ 6.2 and OpenGL 3.3; for the
 LASzip is optional: without it LAS files work and LAZ files are refused with a reason. Feather files (Apache Arrow) are
 read by the program's own reader. nanoflann is in `third_party` (BSD), the small fonts for Korean, Japanese and Chinese
 in `share/fonts` (SIL Open Font License).
+
+## Licence
+
+MIT, as the Python version: see [LICENSE](LICENSE). nanoflann (`third_party`) is under the BSD licence in its header, the fonts in
+`share/fonts` under the SIL Open Font License (`share/fonts/OFL.txt`).
