@@ -75,9 +75,13 @@ void fill(Frame& frame, const io::RecordTable& table) {
         break;
     }
     frame.own = memory::Buffer<io::KittiPoint>::uninitialized(n, memory::Category::Points);
-    for (std::size_t p = 0; p < n; ++p)
+    const auto all = static_cast<std::ptrdiff_t>(n);
+#pragma omp parallel for schedule(static)
+    for (std::ptrdiff_t k = 0; k < all; ++k) {
+        const auto p = static_cast<std::size_t>(k);
         frame.own[p] = {static_cast<float>(table.coordinate(p, 0) - frame.origin[0]), static_cast<float>(table.coordinate(p, 1) - frame.origin[1]),
                         static_cast<float>(table.coordinate(p, 2) - frame.origin[2]), intensity ? static_cast<float>(table.get(p, *intensity)) : 0.0f};
+    }
     frame.rgb = colours(table);
 }
 

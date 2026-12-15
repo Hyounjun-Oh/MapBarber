@@ -29,6 +29,11 @@ void RecordTable::index_axes() {
     }
 }
 
+RecordTable::RecordTable(std::vector<Field> fields, memory::Buffer<std::byte> records) : RecordTable(std::move(fields), 0) {
+    if (!record_size_ || records.size() % record_size_) throw std::runtime_error("the data does not hold whole records");
+    rows_ = records.size() / record_size_, data_ = std::move(records);
+}
+
 RecordTable RecordTable::clone() const {
     RecordTable out;
     out.fields_ = fields_;

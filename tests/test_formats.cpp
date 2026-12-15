@@ -10,6 +10,7 @@
 
 #include "mapbarber/io/cloud_io.hpp"
 #include "mapbarber/io/label_io.hpp"
+#include "mapbarber/io/npy.hpp"
 #include "mapbarber/io/safe_write.hpp"
 
 namespace fs = std::filesystem;
@@ -176,4 +177,28 @@ TEST_CASE("broken files are refused with a reason") {
     CHECK_THROWS_AS(read_cloud(write("odd.bin", std::string(6, '\0'))), std::runtime_error);
     CHECK_THROWS_AS(read_cloud(write("nan.xyz", "nan nan nan\n")), std::runtime_error);
     fs::remove_all(folder);
+}
+
+TEST_CASE("NumPy arrays with more than three columns keep their rows together") {
+    const fs::path path = fs::temp_directory_path() / "mapbarber_columns.npy";
+    const std::vector<float> rows = {1, 2, 3, 0.1f, 4, 5, 6, 0.2f, 7, 8, 9, 0.3f};  // 3 x 4: also divisible by three
+    const auto give = [&](std::vector<std::size_t> shape, Scalar type, const void* values) {
+        std::ofstream out(path, std::ios::binary);
+        write_npy(out, shape, type, values);
+    };
+    give({3, 4}, Scalar::F4, rows.data());
+    const auto table = read_cloud(path);
+    REQUIRE(table.size() == 3);
+    REQUIRE(table.has("intensity"));
+    CHECK((table.coordinate(1, 0) == 4 && table.coordinate(1, 2) == 6 && table.coordinate(2, 1) == 8));
+    CHECK(static_cast<float>(table.get(2, *table.find("intensity"))) == 0.3f);
+    const std::vector<double> wide = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+    give({1, 2, 6}, Scalar::F8, wide.data());  // an organised cloud: the last axis is what a point has
+    const auto more = read_cloud(path);
+    CHECK((more.size() == 2 && more.coordinate(1, 0) == 7 && more.has("column_6")));
+    give({12}, Scalar::F8, wide.data());  // one long row, as before
+    CHECK(read_cloud(path).size() == 4);
+    give({6, 2}, Scalar::F8, wide.data());
+    CHECK_THROWS(read_cloud(path));
+    fs::remove(path);
 }

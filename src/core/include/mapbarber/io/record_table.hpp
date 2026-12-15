@@ -38,6 +38,9 @@ public:
     // Zero-filled records; throws std::runtime_error on a repeated field name.
     RecordTable(std::vector<Field> fields, std::size_t rows, memory::Category category = memory::Category::Points);
 
+    // Records that are in memory already, side by side as the fields say: taken over, not copied.
+    RecordTable(std::vector<Field> fields, memory::Buffer<std::byte> records);
+
     RecordTable(RecordTable&&) noexcept = default;
     RecordTable& operator=(RecordTable&&) noexcept = default;
     RecordTable clone() const;

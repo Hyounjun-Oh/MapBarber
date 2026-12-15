@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.24)
+cmake_minimum_required(VERSION 3.22)
 project(mapbarber_cpp VERSION 0.0.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -56,8 +56,11 @@ add_library(mapbarber_core
     src/core/src/document.cpp
     src/core/src/label_editor.cpp)
 target_include_directories(mapbarber_core PUBLIC src/core/include)
-find_package(Eigen3 3.3 REQUIRED NO_MODULE)
-find_package(octomap REQUIRED)
+target_include_directories(mapbarber_core SYSTEM PRIVATE third_party/nanoflann)  # one version everywhere: which of equally near points come first is up to it
+find_package(Eigen3 REQUIRED NO_MODULE)  # 3.3 or newer, also 5: asking for 3.3 would refuse that
+if(Eigen3_VERSION VERSION_LESS 3.3)
+    message(FATAL_ERROR "Eigen 3.3 or newer is needed, found ${Eigen3_VERSION}")
+endif()
 find_package(nlohmann_json 3 REQUIRED)
 target_link_libraries(mapbarber_core PUBLIC Eigen3::Eigen nlohmann_json::nlohmann_json)
 find_package(OpenMP REQUIRED COMPONENTS CXX)
@@ -78,10 +81,11 @@ target_link_libraries(p2_run PRIVATE mapbarber_core ZLIB::ZLIB)
 
 if(MAPBARBER_TESTS)
     find_package(Catch2 3 REQUIRED)
+    find_package(octomap REQUIRED)  # to check our files with the real library
     include(CTest)
     include(Catch)
     add_executable(mapbarber_tests tests/test_memory.cpp tests/test_formats.cpp tests/test_frames.cpp tests/test_octree.cpp tests/test_labels.cpp tests/test_algo.cpp tests/test_datasets.cpp tests/test_nuscenes.cpp tests/test_tracking.cpp tests/test_view.cpp tests/test_editing.cpp tests/test_voxels.cpp tests/test_points.cpp tests/test_grids.cpp)
-    target_link_libraries(mapbarber_tests PRIVATE mapbarber_core octomap Catch2::Catch2WithMain nlohmann_json::nlohmann_json)  # octomap: to check our files with the real library
+    target_link_libraries(mapbarber_tests PRIVATE mapbarber_core octomap Catch2::Catch2WithMain nlohmann_json::nlohmann_json)
     target_compile_definitions(mapbarber_tests PRIVATE MAPBARBER_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden")
     catch_discover_tests(mapbarber_tests)
 endif()
@@ -89,7 +93,7 @@ endif()
 # The window: Qt 6 and OpenGL 3.3, nothing else. Left out when Qt 6 is not installed.
 option(MAPBARBER_APP "Build the Qt 6 application" ON)
 if(MAPBARBER_APP)
-    find_package(Qt6 6.4 COMPONENTS Widgets OpenGL OpenGLWidgets Concurrent)
+    find_package(Qt6 6.2 COMPONENTS Widgets OpenGL OpenGLWidgets Concurrent)
     if(Qt6_FOUND)
         add_library(mapbarber_app OBJECT
             src/app/main_window.cpp
@@ -110,7 +114,7 @@ if(MAPBARBER_APP)
         set_target_properties(mapbarber PROPERTIES AUTORCC ON)
         target_link_libraries(mapbarber PRIVATE mapbarber_app)
         if(MAPBARBER_TESTS)
-            find_package(Qt6 6.4 REQUIRED COMPONENTS Test)
+            find_package(Qt6 6.2 REQUIRED COMPONENTS Test)
             add_executable(mapbarber_app_tests tests/test_app.cpp src/app/resources.qrc)
             set_target_properties(mapbarber_app_tests PROPERTIES AUTORCC ON)
             target_compile_definitions(mapbarber_app_tests PRIVATE MAPBARBER_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden")

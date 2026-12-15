@@ -7,6 +7,9 @@
         <file alias="locales/de.json">../../share/locales/de.json</file>
         <file alias="locales/es.json">../../share/locales/es.json</file>
         <file alias="locales/cpp.json">../../share/locales/cpp.json</file>
+        <file alias="fonts/kr.otf">../../share/fonts/NotoSansCJKkr-interface.otf</file>
+        <file alias="fonts/jp.otf">../../share/fonts/NotoSansCJKjp-interface.otf</file>
+        <file alias="fonts/sc.otf">../../share/fonts/NotoSansCJKsc-interface.otf</file>
         <file alias="icon.png">../../share/icons/mapbarber.png</file>
         <file alias="icons/bbox.png">../../share/icons/bbox.png</file>
         <file alias="icons/box.png">../../share/icons/box.png</file>

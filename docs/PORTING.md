@@ -368,7 +368,18 @@ C++ 은 파일의 좌표를 그대로 써서 포즈와 상관없이 결과가 �
 테스트: 코어 63 개(검사 31,297) + 창 9 개(검사 638) — ASan/LSan/UBSan, Release 모두 통과. ASan 빌드는 1.3 GB 라 디스크가 부족하면
 `cmake -S . -B /dev/shm/mapbarber_asan -DCMAKE_BUILD_TYPE=Debug -DMAPBARBER_SANITIZE=ON` 으로 RAM 에 만든다.
 
-## 18. 위험
+## 18. 실행 스크립트와 큰 파일 (2026-12-14)
+
+- `mapbarber.sh`: 없는 것을 설치하고 빌드한 뒤 연다. 시스템 패키지 → 안 되면 `build/tools` 에 micromamba 로 컴파일러·Qt (관리자 권한 불필요, 체크섬 고정).
+  빈 시스템에서 시험: Ubuntu 20.04(권한 없음)·22.04·24.04, Debian 12, Fedora 45, Arch, openSUSE. 첫 실행 49~164 초.
+- 최소 버전을 낮췄다: g++ 11, CMake 3.22, Qt 6.2. Eigen 5 도 된다. octomap 은 테스트에만 필요. nanoflann 은 `third_party` 에 고정.
+- 글꼴이 없는 시스템을 위해 화면 문구에 쓰는 글자만 담은 Noto 글꼴을 넣었다 (`tools/make_fonts.py`, OFL).
+- Fedora 45 (g++ 16, Eigen 5) 에서도 코어 테스트 64 개 모두 통과. zlib-ng 는 같은 내용을 다른 바이트로 압축하므로 .npz 는 내용으로 비교한다.
+- 큰 파일: 점 109,337,125 개 (1.75 GB .npy) 를 1.7 초에 표시, 최대 3.5 GB, 움직일 때 10 ms.
+- 열이 4 개 이상인 .npy 를 행 단위로 읽는다 (넷째 열 = intensity, 그 뒤는 column_5 …). 파이썬은 `reshape(-1, 3)` 이라 거절하거나,
+  값의 개수가 3 의 배수면 조용히 잘못 읽었다 → 파이썬도 같은 방식으로 고침 (`formats._array_points`, .npz 포함).
+
+## 19. 위험
 
 | 위험 | 대응 |
 |---|---|

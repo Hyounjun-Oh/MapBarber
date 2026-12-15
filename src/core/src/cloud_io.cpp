@@ -339,7 +339,14 @@ RecordTable read_bin(const fs::path& path) {
 }
 
 RecordTable read_npy_points(const fs::path& path) {
-    const auto array = read_npy(path);
+    auto array = read_npy(path, memory::Category::Points);
+    const std::size_t columns = array.shape.size() > 1 ? array.shape.back() : 3;
+    if (columns < 3 || columns > 64) fail("the .npy array does not hold rows of x y z");
+    if (columns > 3) {  // x y z and more, such as N x 4 with an intensity: taking it for rows of three would mix them up
+        std::vector<Field> fields;
+        for (std::size_t c = 0; c < columns; ++c) fields.push_back({c < 3 ? std::string(1, "xyz"[c]) : c == 3 ? "intensity" : "column_" + std::to_string(c + 1), array.type});
+        return RecordTable(std::move(fields), std::move(array.data));
+    }
     if (array.count() % 3) fail("the .npy array does not hold whole x y z rows");
     RecordTable table = coordinates_only(array.count() / 3);
     for (std::size_t i = 0; i < array.count(); ++i) table.set(i / 3, table.fields()[i % 3], array.value(i));

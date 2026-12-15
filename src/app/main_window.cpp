@@ -10,6 +10,7 @@
 #include <QEventLoop>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFontDatabase>
 #include <QFormLayout>
 #include <QFutureWatcher>
 #include <QInputDialog>
@@ -62,6 +63,12 @@ QString whole_path(const QString& path) {  // the same for every way to write it
     return QDir::cleanPath(QFileInfo(parts.first()).absoluteFilePath()) + (parts.size() > 1 ? "::" + parts.mid(1).join("::") : QString());
 }
 
+// Letters for the languages of the window on a computer that has none for them (share/fonts).
+void bring_letters() {
+    for (const auto& [system, name] : {std::pair{QFontDatabase::Korean, "kr"}, {QFontDatabase::Japanese, "jp"}, {QFontDatabase::SimplifiedChinese, "sc"}})
+        if (QFontDatabase::families(system).isEmpty()) QFontDatabase::addApplicationFont(QString(":/fonts/%1.otf").arg(name));
+}
+
 void use_qt_for_pictures() {
     maps::set_picture_functions(
         [](const std::filesystem::path& path) {
@@ -89,7 +96,7 @@ double resident_megabytes() {
 
 MainWindow::MainWindow(const QString& language)
     : tr_(language.isEmpty() ? QSettings("mapbarber", "mapbarber-cpp").value("language").toString() : language) {
-    use_qt_for_pictures();
+    use_qt_for_pictures(), bring_letters();
     resize(1500, 940);
     setAcceptDrops(true);
     setWindowIcon(QIcon(":/icon.png"));

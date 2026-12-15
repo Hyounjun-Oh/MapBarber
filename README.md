@@ -24,7 +24,27 @@ implementation.
 - [docs/PORTING.md](docs/PORTING.md) — language choice, structure, module mapping, phases
 - [docs/MEMORY.md](docs/MEMORY.md) — measured Python baseline, memory rules, targets
 
-## Build
+## Start
+
+```bash
+./mapbarber.sh                                  # or with a point cloud, voxel map, 2D grid, folder of frames or dataset[::sequence]
+```
+
+That is all, on any Linux PC. The first run installs what is missing and builds the program (one to four minutes); later
+runs start immediately, and after the sources changed it is built again by itself.
+
+- What is missing comes from the system's own packages: apt, dnf, pacman or zypper; it asks for the administrator's
+  password.
+- Without administrator rights, or where the packages are too old, compilers and Qt are downloaded into `build/tools`
+  instead (about 2 GB). Nothing else on the computer is changed.
+- `MAPBARBER_TOOLS=private ./mapbarber.sh` always does the second, `MAPBARBER_TOOLS=system ./mapbarber.sh` only the first.
+- Deleting the folder `build` removes everything again, system packages aside.
+
+Tried from nothing on Ubuntu 20.04 (without administrator rights), 22.04 and 24.04, Debian 12, Fedora 45, Arch and
+openSUSE Tumbleweed, on x86-64. ARM64 is prepared but not tried. A graphics driver with OpenGL 3.3 is needed. Windows and
+macOS are not supported.
+
+## Development
 
 ```bash
 cmake --preset debug-asan && cmake --build --preset debug-asan                                 # development: ASan + LSan + UBSan
@@ -34,8 +54,8 @@ cmake --preset release && cmake --build --preset release                        
 ```
 
 ```bash
-./build/release/mapbarber [point cloud | voxel map | 2D grid | folder of frames | dataset[::sequence]]             # the window
-./build/release/mapbarber <path> --frames 0-49 --colour class --screenshot out.png             # a picture, no window
+./mapbarber.sh <path> --frames 0-49 --colour class --screenshot out.png                         # a picture, no window
 ```
 
-Needs g++ ≥ 13 (C++20), CMake ≥ 3.24, Catch2 3 for the tests; for the window Qt ≥ 6.4 (`qt6-base-dev`) and OpenGL 3.3.
+Needs g++ ≥ 11 (C++20), CMake ≥ 3.22 (3.25 for the presets), Eigen ≥ 3.3, nlohmann-json, zlib; for the window Qt ≥ 6.2 and OpenGL 3.3; for the tests also
+Catch2 3 and liboctomap. nanoflann is in `third_party` (BSD), the small fonts for Korean, Japanese and Chinese in `share/fonts` (SIL Open Font License).
