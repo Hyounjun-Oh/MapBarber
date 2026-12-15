@@ -9,6 +9,11 @@
   <b>English</b> · <a href="docs/i18n/README.ko.md">한국어</a> · <a href="docs/i18n/README.ja.md">日本語</a> · <a href="docs/i18n/README.zh.md">简体中文</a> · <a href="docs/i18n/README.de.md">Deutsch</a> · <a href="docs/i18n/README.es.md">Español</a>
 </p>
 
+> [!NOTE]
+> **This is the legacy Python version** (v1.1 with later fixes), kept for reference and for Windows and macOS.
+> MapBarber is developed in C++ now: the [`main`](https://github.com/Hyounjun-Oh/MapBarber) branch has the same tools
+> with a fraction of the memory, and opens clouds of a hundred million points in seconds (Linux).
+
 **A barbershop for robot maps.** Clean and edit OctoMap voxel maps, point clouds and ROS 2D occupancy grids — and, since 1.1, label point clouds and LiDAR scan sequences. Everything runs offline, in one window.
 
 [![tests](https://github.com/Hyounjun-Oh/MapBarber/actions/workflows/tests.yml/badge.svg)](https://github.com/Hyounjun-Oh/MapBarber/actions/workflows/tests.yml)

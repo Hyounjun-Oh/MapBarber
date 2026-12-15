@@ -9,6 +9,11 @@
   <a href="../../README.md">English</a> · <b>한국어</b> · <a href="README.ja.md">日本語</a> · <a href="README.zh.md">简体中文</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a>
 </p>
 
+> [!NOTE]
+> **이 브랜치는 레거시 파이썬 버전입니다** (v1.1 과 그 뒤의 수정). 참고용, 그리고 Windows·macOS 용으로 남겨 둡니다.
+> MapBarber 는 이제 C++ 로 개발합니다: [`main`](https://github.com/Hyounjun-Oh/MapBarber) 브랜치에 같은 도구가 있고,
+> 메모리는 몇 분의 일만 쓰며 1 억 점짜리 클라우드도 몇 초에 엽니다 (리눅스).
+
 **로봇 맵을 위한 이발소.** OctoMap 복셀 맵, 포인트 클라우드, ROS 2D 점유 격자를 정리하고 편집합니다. 1.1 부터는 포인트 클라우드와 LiDAR 스캔 시퀀스 라벨링도 됩니다. 모두 오프라인으로, 창 하나에서 동작합니다.
 
 [![tests](https://github.com/Hyounjun-Oh/MapBarber/actions/workflows/tests.yml/badge.svg)](https://github.com/Hyounjun-Oh/MapBarber/actions/workflows/tests.yml)
