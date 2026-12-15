@@ -142,3 +142,17 @@ def test_arrays_with_more_than_three_columns_keep_their_rows_together(tmp_path):
     with pytest.raises(ValueError):
         formats.read_cloud(tmp_path / "e.npy")
 
+
+def test_labels_that_do_not_fit_a_las_class_become_unclassified(tmp_path):
+    laspy = pytest.importorskip("laspy")
+    xyz = np.array([[0.0, 0, 0], [1, 1, 1], [2, 2, 2]])
+    for fmt, version, want in ((3, "1.2", [5, 1, 1]), (6, "1.4", [5, 40, 1])):
+        header = laspy.LasHeader(point_format=fmt, version=version)
+        las = laspy.LasData(header)
+        las.x, las.y, las.z = xyz.T
+        las.write(tmp_path / "in.las")
+        _, table = formats.read_cloud(tmp_path / "in.las")
+        labeled = formats.with_labels(xyz, table, np.array([5, 40, 300], np.uint16), None)
+        formats.save_cloud(str(tmp_path / "out.las"), xyz, labeled)  # point format 3 holds classes 0 to 31 only
+        assert np.asarray(laspy.read(tmp_path / "out.las").classification).tolist() == want
+
