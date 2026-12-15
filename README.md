@@ -1,10 +1,15 @@
-# MapBarber C++
+# MapBarber
 
-C++ port of [MapBarber](https://github.com/Hyounjun-Oh/MapBarber) (Python, v1.1), built around predictable memory use.
+**A barbershop for robot maps.** Clean, edit and label point clouds and LiDAR scan sequences, OctoMap voxel maps and ROS
+2D occupancy grids, in one window or from the command line. Written in C++20 with Qt 6 and its own OpenGL view, built
+around predictable memory use: a cloud of a hundred million points is on screen in two seconds.
+
+This is version 2 of MapBarber. Version 1 was written in Python and lives on in the branch
+[`python-legacy`](https://github.com/Hyounjun-Oh/MapBarber/tree/python-legacy) ([below](#the-python-version)).
 
 ![A street labeled in 16 frames: boxes made in one frame, followed through the others](docs/media/label.png)
 
-Status: **everything the Python version does, in one window and on the command line.** Open point clouds (PCD, PLY,
+What it does: **everything the Python version does.** Open point clouds (PCD, PLY,
 LAS/LAZ, .bin, text, .npy, .npz), folders of frames and KITTI / nuScenes / Argoverse 2 sequences; select with brush,
 rectangle or smart pick; label classes and
 objects; make 3D boxes and have them followed through the frames; review labels, carry them to other frames, import a
@@ -16,8 +21,7 @@ voxels are on screen in 0.9 s. Single clouds can be cleaned: eraser, box, slice,
 every field of the points left is saved. 2D occupancy grids (map_server .yaml with .pgm or .png) are painted with pen,
 line, rectangle and fill. Points become voxel maps, voxel maps become grids, grids become walls, and what was changed
 in a voxel map can be given back to the points it was made from. Unsaved work of every kind is kept in a safety
-copy and offered back after a crash; a file written over leaves a backup. The Python version stays the reference
-implementation: its tests' answers are what the C++ tests compare with.
+copy and offered back after a crash; a file written over leaves a backup.
 
 ![A room as an OctoMap file in the voxel editor](docs/media/voxels.png)
 
@@ -78,6 +82,20 @@ feather files of Argoverse 2); for the window Qt ≥ 6.2 and OpenGL 3.3; for the
 LASzip is optional: without it LAS files work and LAZ files are refused with a reason. Feather files (Apache Arrow) are
 read by the program's own reader. nanoflann is in `third_party` (BSD), the small fonts for Korean, Japanese and Chinese
 in `share/fonts` (SIL Open Font License).
+
+## The Python version
+
+MapBarber began in Python (PySide6 and VTK). That version, 1.1 with later fixes, is kept in the branch
+[`python-legacy`](https://github.com/Hyounjun-Oh/MapBarber/tree/python-legacy), and its releases stay where they were.
+It also runs on Windows and macOS, which this version does not yet:
+
+```bash
+git clone -b python-legacy https://github.com/Hyounjun-Oh/MapBarber.git mapbarber-python && mapbarber-python/mapbarber.sh
+```
+
+It remains the reference: the tests here compare with what it computes, file for file (`tools/make_goldens.py`, with
+`MAPBARBER_PY` set to its folder). The [wiki](https://github.com/Hyounjun-Oh/MapBarber/wiki) was written for it; the tools,
+keys and texts are the same here.
 
 ## Licence
 
