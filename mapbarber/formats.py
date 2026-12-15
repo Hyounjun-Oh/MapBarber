@@ -327,12 +327,15 @@ def _save_las(path, xyz, table):
     las = laspy.LasData(header)
     las.x, las.y, las.z = xyz[:, 0], xyz[:, 1], xyz[:, 2]
     for name in names:
-        if name in known or name in extra:
+        if (name in known and name != "classification") or name in extra:
             las[name] = table[name]
     class_field, _ = label_fields(table)
-    if class_field is not None and class_field not in known:
+    if class_field is None or class_field in known:
+        class_field = "classification" if "classification" in names else None
+    if class_field is not None:  # a class the point format cannot hold is written as 1, "unclassified"
         values = np.asarray(table[class_field], np.int64)
-        las.classification = np.where(values < 256, values, 1).astype(np.uint8)
+        fits = 256 if header.point_format.id >= 6 else 32  # point formats 0 to 5 keep the class in five bits
+        las.classification = np.where((values >= 0) & (values < fits), values, 1).astype(np.uint8)
     las.write(path)
 
 
@@ -368,7 +371,12 @@ def with_labels(xyz, table, cls, inst):
     else:
         table = table.copy()
     class_field, instance_field = label_fields(table)
-    table[class_field] = cls
+    values = np.asarray(cls)
+    kind = table.dtype[class_field]
+    if class_field == "classification" and kind.kind in "iu":  # LAS: a class the field cannot hold is 1, "unclassified"
+        info = np.iinfo(kind)
+        values = np.where((values >= info.min) & (values <= info.max), values, 1)
+    table[class_field] = values
     if instance_field is not None and inst is not None:
         table[instance_field] = inst
     return table
