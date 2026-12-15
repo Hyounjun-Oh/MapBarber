@@ -29,7 +29,7 @@
 - **Etiquetado de objetos 3D** — divide una clase en objetos y da a cada uno una caja 3D vertical; unos pocos puntos mal etiquetados no estiran la caja.
 - **Etiquetado automático de cajas 3D** — las cajas y las etiquetas de puntos se llevan hacia delante o hacia atrás en el tiempo por una secuencia de escaneos.
 
-Además: **conversión** sin pérdidas entre los tres tipos de mapa, **exportación a benchmarks** (SemanticKITTI, KITTI object y tracking, OpenPCDet) y una **línea de comandos** para trabajo por lotes.
+Además: abrir **datasets de benchmarks** con sus etiquetas y cajas (KITTI object, tracking y raw, SemanticKITTI, nuScenes, Argoverse 2), **exportación a benchmarks** (SemanticKITTI, KITTI object, tracking y tracklets, nuScenes, OpenPCDet), **conversión** sin pérdidas entre los tres tipos de mapa y una **línea de comandos** para trabajo por lotes.
 
 El uso detallado, todos los atajos y las notas sobre archivos están en la **[wiki](https://github.com/Hyounjun-Oh/MapBarber/wiki)**.
 
@@ -57,7 +57,7 @@ Todo en el [registro de cambios](../CHANGELOG.md).
 
 ## Documentación
 
-La guía completa está en la **[wiki](https://github.com/Hyounjun-Oh/MapBarber/wiki)** (inglés, coreano): [Primeros pasos](https://github.com/Hyounjun-Oh/MapBarber/wiki/Getting-Started) · [Etiquetado de nubes de puntos](https://github.com/Hyounjun-Oh/MapBarber/wiki/Labeling) · [Selección inteligente](https://github.com/Hyounjun-Oh/MapBarber/wiki/Smart-Pick) · [Etiquetado de objetos 3D](https://github.com/Hyounjun-Oh/MapBarber/wiki/3D-Boxes) · [Etiquetado automático de cajas 3D](https://github.com/Hyounjun-Oh/MapBarber/wiki/Auto-3D-Box-Labeling) · [Exportación a benchmarks](https://github.com/Hyounjun-Oh/MapBarber/wiki/Benchmark-Export) · [Secuencias](https://github.com/Hyounjun-Oh/MapBarber/wiki/Frame-Sequences) · [Atajos de teclado](https://github.com/Hyounjun-Oh/MapBarber/wiki/Keyboard-Shortcuts) · [Archivos y formatos](https://github.com/Hyounjun-Oh/MapBarber/wiki/Files-and-Formats) · [Línea de comandos](https://github.com/Hyounjun-Oh/MapBarber/wiki/Command-Line) · [FAQ](https://github.com/Hyounjun-Oh/MapBarber/wiki/FAQ)
+La guía completa está en la **[wiki](https://github.com/Hyounjun-Oh/MapBarber/wiki)** (inglés, coreano): [Primeros pasos](https://github.com/Hyounjun-Oh/MapBarber/wiki/Getting-Started) · [Etiquetado de nubes de puntos](https://github.com/Hyounjun-Oh/MapBarber/wiki/Labeling) · [Selección inteligente](https://github.com/Hyounjun-Oh/MapBarber/wiki/Smart-Pick) · [Etiquetado de objetos 3D](https://github.com/Hyounjun-Oh/MapBarber/wiki/3D-Boxes) · [Etiquetado automático de cajas 3D](https://github.com/Hyounjun-Oh/MapBarber/wiki/Auto-3D-Box-Labeling) · [Datasets de benchmarks](https://github.com/Hyounjun-Oh/MapBarber/wiki/Benchmark-Datasets) · [Exportación a benchmarks](https://github.com/Hyounjun-Oh/MapBarber/wiki/Benchmark-Export) · [Secuencias](https://github.com/Hyounjun-Oh/MapBarber/wiki/Frame-Sequences) · [Atajos de teclado](https://github.com/Hyounjun-Oh/MapBarber/wiki/Keyboard-Shortcuts) · [Archivos y formatos](https://github.com/Hyounjun-Oh/MapBarber/wiki/Files-and-Formats) · [Línea de comandos](https://github.com/Hyounjun-Oh/MapBarber/wiki/Command-Line) · [FAQ](https://github.com/Hyounjun-Oh/MapBarber/wiki/FAQ)
 
 ## Licencia
 

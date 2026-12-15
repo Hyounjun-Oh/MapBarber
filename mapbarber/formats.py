@@ -34,8 +34,9 @@ _RGB = ("red", "green", "blue")
 
 
 def detect(path):
-    """Format name from the file extension, falling back to the file signature; a folder is a set of frames."""
-    if os.path.isdir(path):
+    """Format name from the file extension, falling back to the file signature; a folder is a set of frames
+    (also `folder::part`, one sequence of a dataset folder)."""
+    if os.path.isdir(str(path).partition("::")[0]):
         return FRAMES
     fmt = _EXTENSIONS.get(os.path.splitext(path)[1].lower())
     if fmt or not os.path.isfile(path):
@@ -232,12 +233,31 @@ def _read_cloud(path):
     if fmt == "las":
         return _read_las(path)
     if fmt == "npy":
-        return np.asarray(np.load(path), np.float64).reshape(-1, 3), None
+        return _array_points(np.load(path))
     if fmt == "npz":
         with np.load(path) as archive:
             name = next((n for n in ("centers", "points", "xyz") if n in archive), archive.files[0])
-            return np.asarray(archive[name], np.float64).reshape(-1, 3), None
+            return _array_points(archive[name])
     raise ValueError(f"not a point file: {path}")
+
+
+def _array_points(array):
+    """A NumPy array of points: the last axis is what each point has, x y z and perhaps more (N x 4 with an
+    intensity, say). Taking every three numbers as a point would mix rows up whenever there are more columns."""
+    array = np.asarray(array)
+    columns = array.shape[-1] if array.ndim > 1 else 3
+    if not 3 <= columns <= 64:
+        raise ValueError("the array does not hold rows of x y z")
+    if columns == 3:
+        if array.size % 3:
+            raise ValueError("the array does not hold whole x y z rows")
+        return np.asarray(array, np.float64).reshape(-1, 3), None
+    names = ["x", "y", "z", "intensity"] + [f"column_{c + 1}" for c in range(4, columns)]
+    rows = array.reshape(-1, columns)
+    table = np.zeros(len(rows), np.dtype([(name, rows.dtype) for name in names]))
+    for column, name in enumerate(names):
+        table[name] = rows[:, column]
+    return _columns(table), table
 
 
 def _read_bin(path):

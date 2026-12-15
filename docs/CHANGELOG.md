@@ -2,9 +2,17 @@
 
 ## Unreleased
 
+### Benchmark datasets
+- *Open frames folder or dataset…* opens **KITTI 3D object**, **KITTI tracking**, **KITTI raw** (tracklet_labels.xml), **SemanticKITTI**, **nuScenes** (LIDAR_TOP keyframes, lidarseg, panoptic) and **Argoverse 2** (with the optional pyarrow) with their own boxes, labels, poses and calibration; a folder with several sequences asks which one (`folder::sequence` on the command line).
+- Each dataset opens with its own classes; names are matched across KITTI, SemanticKITTI, nuScenes and Argoverse 2 (Pedestrian ↔ person ↔ human.pedestrian.adult ↔ PEDESTRIAN).
+- The dataset's files are never written: edits go to a work folder (`mapbarber/…`), except SemanticKITTI / KITTI raw labels, which are edited in place as before.
+- Boxes read from a dataset count as hand-made and remember their source: exporting to the same format writes untouched boxes back exactly (KITTI rows with truncation, occlusion, 2D box and DontCare; nuScenes tokens, attributes, visibility).
+
 ### Benchmark export
 - **KITTI object:** a `label_2` file for every frame (empty when it has no box), `calib/*.txt` with `P0`–`P3`, `R0_rect`, `Tr_velo_to_cam` (and `Tr_imu_to_velo`) from the KITTI raw or odometry calibration, box locations in the rectified camera frame, `ImageSets/train.txt`.
-- **KITTI tracking** (`tracking/label_02/0000.txt` + `calib`): object numbers become track ids.
+- **KITTI tracking** (`tracking/label_02/0000.txt` + `calib`): track id = object number − 1 (KITTI counts from 0).
+- **KITTI raw tracklets** (`tracklet_labels.xml`, as CVAT reads it) and **nuScenes** (tables the official devkit loads, LIDAR_TOP keyframes, lidarseg and panoptic files; classes as the 32 official categories, others as static.other).
+- KITTI class names follow the benchmark (car → Car, person → Pedestrian, bicyclist → Cyclist); alpha and the 2D box are computed from the calibration's P2.
 - **OpenPCDet custom dataset:** `points/*.npy` (x y z intensity), `labels/*.txt`, `ImageSets/train.txt`.
 - Suggestions not yet accepted (pale points, `?` boxes) are left out unless asked for; the status bar counts what was left out.
 
@@ -12,10 +20,11 @@
 - *Auto 3D box tracking* is now called **Auto 3D box labeling** (its buttons, messages and documentation).
 - "Labelling" is spelled "labeling" everywhere (interface in six languages, documentation, file names of the animations).
 - *Accept all suggestions* also accepts uncertain `?` boxes.
+- **Esc** leaves any other tool for Navigate and keeps the selection; pressed in Navigate it clears the selection (also in the 2D grid editor). `Ctrl+D` still deselects at once.
 
 ### Documentation
 - README sections built on the 2 × 3 feature animation; translations moved to `docs/i18n/`, images to `docs/media/`, the changelog and third-party notices to `docs/`, contributing and security notes to `.github/`.
-- New wiki page *Benchmark Export*; animations recorded again.
+- New wiki pages *Benchmark Datasets* and *Benchmark Export*; animations recorded again.
 
 ## 1.1.0 — 2026-11-13
 

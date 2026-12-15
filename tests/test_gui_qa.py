@@ -391,10 +391,12 @@ def test_frames_session(session):
         "KITTI object needs a label and a calibration file for every frame"
     assert (out / "label_2" / "000005.txt").read_text() == "" and (out / "ImageSets" / "train.txt").read_text().split()[0] == "000000"
     tracks = [line.split() for line in (out / "tracking" / "label_02" / "0000.txt").read_text().splitlines()]
-    assert tracks and all(len(row) == 17 for row in tracks) and tracks[0][2] == editor.classes.name(car_class)
+    from mapbarber.datasets import target_name
+    car_type = target_name(editor.classes.name(car_class), "kitti") or editor.classes.name(car_class)
+    assert tracks and all(len(row) == 17 for row in tracks) and tracks[0][2] == car_type and tracks[0][1] == "0"
     assert sorted(os.listdir(out / "openpcdet" / "labels")) == [f"{i:06d}.txt" for i in range(6)]
     assert (np.fromfile(str(out / "labels" / "000002.label"), "<u4")[4000:4600] & 0xFFFF == car_class).all()
-    assert (out / "label_2" / "000001.txt").read_text().split()[0] == editor.classes.name(car_class)
+    assert (out / "label_2" / "000001.txt").read_text().split()[0] == car_type
     assert len((out / "poses.txt").read_text().splitlines()) == 6
 
     session.window.close_document(editor, ask=False)
@@ -406,6 +408,105 @@ def test_frames_session(session):
     assert [len(again._boxes_of(k)) for k in (0, 1, 2)] == [1, 1, 1] and not again.dirty
     session.history = []
     session.check("frames reopened")
+
+
+def test_dataset_session(session, monkeypatch):
+    """A KITTI tracking set: choose a sequence, see its boxes, correct one, save to the work folder, export everywhere."""
+    from mapbarber import datasets, kitti, nuscenes
+    from mapbarber.qt import QtCore, QtWidgets
+    from test_datasets import _calib_text, _scan
+    root = session.folder / "training"
+    for sub in ("velodyne/0000", "velodyne/0001", "calib", "label_02"):
+        (root / sub).mkdir(parents=True)
+    rows = []
+    for frame in range(3):
+        _scan(str(root / "velodyne" / "0000" / f"{frame:06d}.bin"),
+              [((15.0 + frame, 2.0, -0.9), (3.6, 1.7, 1.6), 0.02), ((8.0, -3.0, -0.8), (1.0, 0.6, 1.8), 1.5)], seed=frame)
+        rows += [f"{frame} 0 Car 0 0 -1.600000 400.0 170.0 520.0 220.0 1.600000 1.700000 3.600000 -2.000000 1.700000 "
+                 f"{15.27 + frame:.6f} -1.590000",
+                 f"{frame} 1 Pedestrian 0 1 0.900000 300.0 150.0 340.0 260.0 1.800000 0.600000 1.000000 3.000000 1.650000 "
+                 f"8.270000 -3.070000",
+                 f"{frame} -1 DontCare -1 -1 -10.000000 503.89 169.71 590.61 190.13 -1.000000 -1.000000 -1.000000 "
+                 f"-1000.000000 -1000.000000 -1000.000000 -10.000000"]
+    _scan(str(root / "velodyne" / "0001" / "000000.bin"))
+    (root / "label_02" / "0000.txt").write_text("".join(row + "\n" for row in rows))
+    (root / "calib" / "0000.txt").write_text(_calib_text(tracking=True))
+    original = (root / "label_02" / "0000.txt").read_text()
+    offered = []
+    monkeypatch.setattr(QtWidgets.QInputDialog, "getItem",
+                        staticmethod(lambda *args, **kw: offered.append(list(args[3])) or ("0000", True)))
+    assert session.window.open(str(root))
+    session.pump(0.3)
+    editor = session.editor
+    assert offered == [["0000", "0001"]] and editor.sequence.title == "KITTI tracking 0000"
+    assert session.window.tabs.tabText(session.window.tabs.currentIndex()).startswith("KITTI tracking 0000")
+    editor.show_frames([0, 1, 2])
+    session.pump(0.2)
+    assert [len(editor._boxes_of(key)) for key in range(3)] == [2, 2, 2] and not editor.dirty
+    assert sorted(editor.classes.name(box["class"]) for box in editor._boxes_of(0)) == ["Car", "Pedestrian"]
+    items = [editor.box_list.topLevelItem(row) for row in range(editor.box_list.topLevelItemCount())]
+    chosen = next(item for item in items if tuple(item.data(0, QtCore.Qt.UserRole)) == (1, 0))
+    editor.box_list.setCurrentItem(chosen)
+    session.pump(0.1)
+    before = list(editor._boxes_of(1)[0]["center"])
+    editor.box_fields[1].setValue(editor.box_fields[1].value() + 1.0)
+    session.pump(0.1)
+    assert editor.dirty and not np.allclose(editor._boxes_of(1)[0]["center"], before)
+    assert session.window.save() and not editor.dirty
+    assert (root / "label_02" / "0000.txt").read_text() == original, "the dataset's own files are never written"
+    work = root / "mapbarber" / "0000"
+    assert (work / "boxes" / "000001.json").is_file() and (work / "labels.yaml").is_file()
+
+    out = session.folder / "export"
+    out.mkdir()
+    editor.export_standard(str(out), {name: name != "pending" for name in editor.EXPORTS})
+    written, source = (out / "tracking" / "label_02" / "0000.txt").read_text().splitlines(), original.splitlines()
+    changed = [row for row, (a, b) in enumerate(zip(written, source)) if a != b]
+    assert len(written) == len(source) and changed == [3], "only the corrected box differs"
+    assert written[3].split()[:5] == source[3].split()[:5]
+    assert (out / "label_2" / "000000.txt").read_text().splitlines()[-1].startswith("DontCare")
+    nuscenes._cache.clear()
+    scene = datasets.open_sequence(str(out / "nuscenes"))
+    assert len(scene) == 3 and len(scene.ground_truth(1, datasets.resolver(scene.dataset_classes()))) == 2
+    assert [item[0] for item in kitti.read_tracklets(str(out / "tracklet_labels.xml"))] == ["Car", "Pedestrian"]
+
+    session.window.close_document(editor, ask=False)
+    assert session.window.open(datasets.join(str(root), "0000"))
+    session.pump(0.3)
+    again = session.editor
+    assert np.allclose(again._boxes_of(1)[0]["center"], editor.box_store[1][0]["center"], atol=1e-6)
+    assert again._boxes_of(2)[0]["source"]["fields"] == source[6].split()[2:] and not again.dirty
+
+
+def test_escape_steps_back(session):
+    """Esc: any other tool goes back to Navigate with the selection kept; then Esc clears the selection."""
+    from mapbarber.formats import CLOUD, GRID
+    from mapbarber.grid import UNKNOWN, GridMap
+    points = np.random.default_rng(0).uniform(-5, 5, (2000, 3))
+    editor = session.window.show_document(CLOUD, (points, None))
+    session.pump(0.3)
+    for tool in ("select", "delete", "measure"):
+        session.window.set_tool(tool)
+        editor.select(np.arange(100), "replace")
+        session.trigger("Esc")
+        assert editor.tool == "view" and session.window.tool_actions["view"].isChecked(), tool
+        assert int(editor.selected.sum()) == 100, "leaving a tool keeps the selection"
+        assert "Navigate" in session.window.statusBar().currentMessage()
+    session.trigger("Esc")
+    assert editor.tool == "view" and not editor.selected.any(), "in Navigate, Esc clears the selection"
+    session.trigger("Ctrl+L")
+    for tool in ("label", "smart"):
+        session.window.set_tool(tool)
+        session.trigger("Esc")
+        assert editor.tool == "view", tool
+    grid = session.window.show_document(GRID, GridMap(np.full((50, 50), UNKNOWN, np.uint8), 0.05))
+    session.pump(0.3)
+    for tool in ("pen", "line", "rectangle", "fill", "measure"):
+        session.window.set_tool(tool)
+        session.trigger("Esc")
+        assert grid.tool == "view" and session.window.tool_actions["view"].isChecked(), tool
+    session.trigger("Esc")
+    assert grid.tool == "view"
 
 
 def test_voxel_session(session):

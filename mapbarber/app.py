@@ -4,7 +4,7 @@ import shutil
 import threading
 import time
 
-from . import __version__, formats, loss
+from . import __version__, datasets, formats, loss
 from .cloud_editor import CloudEditor
 from .formats import CLOUD, GRID, VOXEL
 from .grid import UNKNOWN, GridMap
@@ -125,6 +125,7 @@ class Workbench(QtWidgets.QMainWindow):
         redo = self._action(t("redo"), lambda: editor and editor.redo(), ["@Redo", "Ctrl+Y", "Ctrl+Shift+Z"],
                             enabled=editor is not None)
         edit_menu.addActions([undo, redo])
+        edit_menu.addAction(self._action(t("escape_step"), self.escape, "Escape", enabled=editor is not None))
         selection = editor.selection_actions() if editor else {}
         if selection:
             edit_menu.addSeparator()
@@ -132,7 +133,7 @@ class Workbench(QtWidgets.QMainWindow):
                                          ("back", "selection_back", "Backspace"),
                                          ("select_all", "select_all", "@SelectAll"),
                                          ("invert", "invert_selection", "Ctrl+Shift+I"),
-                                         ("clear", "clear_selection", ["Ctrl+D", "Escape", "@Deselect"])):
+                                         ("clear", "clear_selection", ["Ctrl+D", "@Deselect"])):
                 if key == "delete" and getattr(editor, "label_mode", False):
                     label = "label_clear"
                 edit_menu.addAction(self._action(t(label), selection[key], shortcut))
@@ -324,13 +325,35 @@ class Workbench(QtWidgets.QMainWindow):
             self.editor.set_tool(name)
             self.tool_actions[name].setChecked(True)
 
+    def escape(self):
+        """Esc steps back one level: from any other tool to Navigate (the selection stays), then clears the selection.
+
+        Nothing happens while a mouse button is held, so a stroke or shape being drawn is never cut in half.
+        """
+        editor = self.editor
+        if editor is None or QtWidgets.QApplication.mouseButtons() != QtCore.Qt.NoButton:
+            return
+        default = editor.tools[0][0]
+        if editor.tool != default:
+            self.set_tool(default)
+            self.statusBar().showMessage(self.tr_("status_tool_back", tool=editor.tool_label(default)), 5000)
+            return
+        clear = editor.selection_actions().get("clear")
+        if clear is not None:
+            clear()
+
     def show_controls(self):
         key = f"controls_{self.editor.kind}" if self.editor else "controls_general"
         QtWidgets.QMessageBox.information(self, self.tr_("controls"), self.tr_(key))
 
+    def _name(self, editor):
+        sequence = getattr(editor, "sequence", None)
+        if sequence is not None and sequence.dataset:
+            return sequence.title
+        return os.path.basename(datasets.split(editor.path)[0]) if editor.path else self.tr_("untitled")
+
     def _title(self, editor):
-        name = os.path.basename(editor.path) if editor.path else self.tr_("untitled")
-        return f"{name}{' *' if editor.dirty else ''}"
+        return f"{self._name(editor)}{' *' if editor.dirty else ''}"
 
     def document_changed(self, editor=None):
         editor = editor or self.editor
@@ -380,8 +403,8 @@ class Workbench(QtWidgets.QMainWindow):
     def close_document(self, editor, ask=True):
         """Close one tab; returns False when the user kept it open."""
         if ask and editor.dirty:
-            name = os.path.basename(editor.path) if editor.path else self.tr_("untitled")
-            answer = QtWidgets.QMessageBox.question(self, self.tr_("unsaved_title"), self.tr_("unsaved_tab_text", name=name))
+            answer = QtWidgets.QMessageBox.question(self, self.tr_("unsaved_title"),
+                                                    self.tr_("unsaved_tab_text", name=self._name(editor)))
             if answer != QtWidgets.QMessageBox.Yes:
                 return False
         if self._panel_owner is editor:
@@ -395,7 +418,7 @@ class Workbench(QtWidgets.QMainWindow):
     def close_all(self, ask=True):
         dirty = [d for d in self.documents if d.dirty]
         if ask and dirty:
-            names = ", ".join(os.path.basename(d.path) if d.path else self.tr_("untitled") for d in dirty)
+            names = ", ".join(self._name(d) for d in dirty)
             answer = QtWidgets.QMessageBox.question(self, self.tr_("unsaved_title"), self.tr_("unsaved_all_text", names=names))
             if answer != QtWidgets.QMessageBox.Yes:
                 return False
@@ -459,13 +482,25 @@ class Workbench(QtWidgets.QMainWindow):
 
     def open(self, path):
         """Detect what the file holds and open it in a new tab (or switch to it); returns False on failure."""
-        path = os.path.abspath(path)
+        folder, part = datasets.split(path)
+        path = datasets.join(os.path.abspath(folder), part)
+        if part is None and os.path.isdir(path):
+            try:
+                choices = self.compute(self.tr_("dataset_scanning"), lambda: datasets.parts(path))
+            except (OSError, ValueError) as error:
+                QtWidgets.QMessageBox.critical(self, self.tr_("open_failed"), f"{path}\n\n{error}")
+                return False
+            if choices:
+                part = self._choose_part(path, choices)
+                if part is None:
+                    return False
+                path = datasets.join(path, part)
         for document in self.documents:
             if document.path == path:
                 self.tabs.setCurrentWidget(document.widget)
                 return True
         editor = None
-        name = os.path.basename(path)
+        name = part or os.path.basename(path)
         try:
             kind = formats.kind(path)
             editor = EDITORS[kind](self)
@@ -482,14 +517,22 @@ class Workbench(QtWidgets.QMainWindow):
             QtWidgets.QMessageBox.critical(self, self.tr_("open_failed"), f"{path}\n\n{error}")
             return False
         editor.path = path
-        self.settings.setValue("directory", os.path.dirname(path))
+        self.settings.setValue("directory", os.path.dirname(datasets.split(path)[0]))
         self._add_document(editor)
         self.statusBar().showMessage(self.tr_("status_opened", path=path, kind=self.tr_("kind_" + kind)), 8000)
         return True
 
+    def _choose_part(self, folder, choices):
+        """Ask which sequence (scene, log) of a dataset folder to open; None when cancelled."""
+        t = self.tr_
+        choice, accepted = QtWidgets.QInputDialog.getItem(self, t("dataset_choose"),
+                                                          t("dataset_choose_text", n=len(choices), folder=os.path.basename(folder)),
+                                                          choices, 0, False)
+        return choice if accepted and choice else None
+
     def _directory(self):
         if self.editor and self.editor.path:
-            return os.path.dirname(self.editor.path)
+            return os.path.dirname(datasets.split(self.editor.path)[0])
         return str(self.settings.value("directory") or os.getcwd())
 
     def open_dialog(self, kind=None):

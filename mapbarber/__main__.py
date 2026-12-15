@@ -5,7 +5,7 @@ import sys
 
 import numpy as np
 
-from . import __version__, cloud, convert, formats, frames, grid, loss
+from . import __version__, cloud, convert, datasets, formats, grid, loss
 from .formats import CLOUD, GRID, VOXEL
 from .i18n import LANGUAGES, Translator
 from .voxels import VoxelMap, unpack
@@ -45,7 +45,7 @@ FRAMES = "frames"
 
 def load(path):
     if formats.detect(path) == formats.FRAMES:
-        return FRAMES, frames.Sequence(path)
+        return FRAMES, datasets.open_sequence(path)
     kind = formats.kind(path)
     if kind == VOXEL:
         return kind, formats.read_voxels(path)
@@ -59,6 +59,8 @@ def describe(kind, payload):
         labeled = sum(os.path.isfile(payload.label_path(i)) for i in range(len(payload)))
         lines = [("type", "frame sequence"), ("frames", len(payload)), ("scans", payload.scan_folder),
                  ("poses", payload.pose_source or "none"), ("labeled", f"{labeled} frames")]
+        if payload.dataset:
+            lines[1:1] = [("dataset", payload.title), ("work folder", payload.work_folder)]
         if payload.poses is not None:
             travel = np.linalg.norm(np.diff(payload.poses[:, :3, 3], axis=0), axis=1).sum()
             lines.append(("path length", f"{travel:.1f} m"))

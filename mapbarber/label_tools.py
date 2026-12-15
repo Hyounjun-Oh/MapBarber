@@ -7,7 +7,7 @@ import os
 import numpy as np
 
 from . import boxes as box_labels
-from . import export, formats, labels, tracking
+from . import datasets, export, formats, labels, tracking
 from .labels import ClassList, LabelLayer, UNLABELED
 from .qt import QtCore, QtGui, QtWidgets, run
 from .safeio import replacing
@@ -241,10 +241,10 @@ class Labeling(ClassHistory):
             cls, inst, _ = self.frame_store[index]
             self.sequence.save_labels(index, cls, inst)
         for index in sorted(self.box_dirty):
-            folder = os.path.join(self.sequence.folder, "boxes")
-            os.makedirs(folder, exist_ok=True)
-            box_labels.save(os.path.join(folder, self.sequence.names[index] + ".json"), self.box_store.get(index, []),
-                            self.classes, self.sequence.names[index])
+            path = self.sequence.box_path(index)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            box_labels.save(path, self.box_store.get(index, []), self.classes, self.sequence.names[index])
+        os.makedirs(os.path.dirname(self.sequence.class_file), exist_ok=True)
         self.classes.save(self.sequence.class_file)
 
     def save_labels_only(self):
@@ -284,29 +284,40 @@ class Labeling(ClassHistory):
         keep = np.isin(ids, self._writable(ids[cls != UNLABELED]))
         self._commit(self.labels.assign(ids[keep], cls[keep], inst[keep], pending=True), "labels_load")
 
+    EXPORTS = ("semantic", "kitti", "tracking", "tracklets", "nuscenes", "pcdet", "pending")
+
     def export_standard(self, folder=None, wanted=None):
         """Write the labels in benchmark layouts.
 
-        wanted: [SemanticKITTI, KITTI object, OpenPCDet, KITTI tracking, include suggestions]:
-        - SemanticKITTI: velodyne/*.bin, labels/*.label (class and object number), poses.txt, calib.txt and
-          semantic-kitti.yaml;
-        - KITTI object: velodyne/*.bin, label_2/*.txt (a file for every frame) and calib/*.txt, ImageSets/train.txt;
-        - OpenPCDet custom dataset: openpcdet/points/*.npy, openpcdet/labels/*.txt, openpcdet/ImageSets/train.txt;
-        - KITTI tracking: tracking/label_02/0000.txt (object numbers as track ids) and tracking/calib/0000.txt.
-        Suggestions not yet accepted (pale points, boxes marked '?') are left out unless the last option is on.
+        wanted: {name: bool} over EXPORTS (a list follows the older order SemanticKITTI, KITTI object, OpenPCDet,
+        KITTI tracking, include suggestions):
+        - semantic: SemanticKITTI sequence: velodyne/*.bin, labels/*.label (class and object number), poses.txt,
+          calib.txt and semantic-kitti.yaml;
+        - kitti: KITTI object: velodyne/*.bin, label_2/*.txt (a file for every frame), calib/*.txt, ImageSets/train.txt;
+        - tracking: KITTI tracking: tracking/label_02/0000.txt (track id = object number - 1) and tracking/calib/0000.txt;
+        - tracklets: KITTI raw tracklets: tracklet_labels.xml (as CVAT reads it);
+        - nuscenes: nuScenes schema: nuscenes/<version>/*.json, samples/LIDAR_TOP, lidarseg and panoptic files;
+        - pcdet: OpenPCDet custom dataset: openpcdet/points/*.npy, openpcdet/labels/*.txt, openpcdet/ImageSets/train.txt.
+        Boxes read from a dataset and left untouched are written back as the dataset had them. Suggestions not yet
+        accepted (pale points, boxes marked '?') are left out unless `pending` is on.
         """
         t = self.tr
         if wanted is None:
-            answer = ask_numbers(self.window, t("label_export"), [(t("export_semantic_kitti"), True),
-                                                                  (t("export_kitti_boxes"), True),
-                                                                  (t("export_pcdet_boxes"), True),
-                                                                  (t("export_kitti_tracking"), self.sequence is not None),
-                                                                  (t("export_include_pending"), False)])
+            sequence = self.sequence is not None
+            choices = [("semantic", "export_semantic_kitti", True), ("kitti", "export_kitti_boxes", True),
+                       ("tracking", "export_kitti_tracking", sequence), ("tracklets", "export_kitti_tracklets", False),
+                       ("nuscenes", "export_nuscenes", False), ("pcdet", "export_pcdet_boxes", True),
+                       ("pending", "export_include_pending", False)]
+            answer = ask_numbers(self.window, t("label_export"), [(t(text), on) for _, text, on in choices])
             if answer is None:
                 return
-            wanted = answer
-        semantic, objects, pcdet, tracks, pending_too = (list(wanted) + [False] * 5)[:5]
-        tracks = tracks and self.sequence is not None
+            wanted = {name: bool(value) for (name, _, _), value in zip(choices, answer)}
+        elif not isinstance(wanted, dict):
+            wanted = dict(zip(("semantic", "kitti", "pcdet", "tracking", "pending"), list(wanted) + [False] * 5))
+        wanted = {name: bool(wanted.get(name)) for name in self.EXPORTS}
+        if self.sequence is None:
+            wanted["tracking"] = wanted["tracklets"] = False
+        semantic, objects, pcdet, pending_too = wanted["semantic"], wanted["kitti"], wanted["pcdet"], wanted["pending"]
         folder = folder or QtWidgets.QFileDialog.getExistingDirectory(self.window, t("label_export"),
                                                                       os.path.dirname(self.path or "") or os.getcwd())
         if not folder:
@@ -320,15 +331,21 @@ class Labeling(ClassHistory):
         def sure(box):
             return pending_too or box.get("key") or box.get("accepted") or box.get("score", 1.0) >= accept
 
+        sequence = self.sequence
+
         def write_all():
             from .frames import kitti_calibration
-            if self.sequence is not None:
-                keys, names = list(range(len(self.sequence))), self.sequence.names
-                poses, calib = self.sequence.poses, self.sequence.kitti_calibration()
+            from .nuscenes import Writer
+            if sequence is not None:
+                keys, names, poses = list(range(len(sequence))), sequence.names, sequence.poses
             else:
-                keys, names, poses, calib = [None], ["000000"], None, kitti_calibration()
-            link = export.rectified(calib)
+                keys, names, poses = [None], ["000000"], None
+            calibration = (lambda key: sequence.kitti_calibration(key)) if sequence is not None else (lambda key: kitti_calibration())
+            image_size = (lambda key: sequence.image_size(key)) if sequence is not None else (lambda key: None)
             left_out = [0, 0]
+            scene = Writer(os.path.join(folder, "nuscenes"), self.classes, sequence,
+                           (sequence.title if sequence is not None else os.path.splitext(os.path.basename(self.path or "cloud"))[0])
+                           .replace(" ", "-")) if wanted["nuscenes"] else None
 
             def frames():
                 for key, name in zip(keys, names):
@@ -337,9 +354,9 @@ class Labeling(ClassHistory):
                         xyz, table = self.cloud.surviving()
                         cls, inst, waiting = self.labels.cls[alive], self.labels.inst[alive], self.labels.pending[alive]
                     else:
-                        xyz, table = self.sequence.load(key)
+                        xyz, table = sequence.load(key)
                         stored = self.frame_store.get(key)
-                        cls, inst = stored[:2] if stored is not None else self.sequence.labels(key)
+                        cls, inst = stored[:2] if stored is not None else sequence.labels(key)
                         waiting = stored[2] if stored is not None else np.zeros(len(cls), bool)
                     if not pending_too and waiting.any():
                         cls, inst = cls.copy(), inst.copy()
@@ -349,6 +366,10 @@ class Labeling(ClassHistory):
                     if pcdet:
                         os.makedirs(os.path.join(folder, "openpcdet", "points"), exist_ok=True)
                         export.pcdet_points(os.path.join(folder, "openpcdet", "points", name + ".npy"), xyz, intensity)
+                    if scene is not None:
+                        found = [box for box in self._boxes_of(key) if sure(box)]
+                        scene.add(key if key is not None else 0, name, xyz, table, cls, inst, found,
+                                  poses[key] if poses is not None else np.eye(4))
                     yield name, xyz, intensity, cls, inst
 
             if semantic:
@@ -362,17 +383,21 @@ class Labeling(ClassHistory):
                         with replacing(os.path.join(folder, "velodyne", name + ".bin")) as part:
                             cloud.astype("<f4").tofile(part)
                     written += 1
-            boxes, rows = 0, []
+            boxes, rows, kept = 0, [], []
             for number, (key, name) in enumerate(zip(keys, names)):
                 every = self._boxes_of(key)
                 found = [box for box in every if sure(box)]
                 left_out[1] += len(every) - len(found)
                 boxes += len(found)
                 rows += [(number, box) for box in found]
+                dont_care = sequence.kept_rows(key) if sequence is not None else []
+                kept += [(number, tokens) for tokens in dont_care]
                 if objects:
                     for sub in ("label_2", "calib"):
                         os.makedirs(os.path.join(folder, sub), exist_ok=True)
-                    export.kitti_objects(os.path.join(folder, "label_2", name + ".txt"), found, self.classes, link)
+                    calib = calibration(key)
+                    export.kitti_objects(os.path.join(folder, "label_2", name + ".txt"), found, self.classes, calib,
+                                         dont_care, image_size(key))
                     export.kitti_calib(os.path.join(folder, "calib", name + ".txt"), calib)
                 if pcdet:
                     os.makedirs(os.path.join(folder, "openpcdet", "labels"), exist_ok=True)
@@ -382,11 +407,18 @@ class Labeling(ClassHistory):
                     os.makedirs(os.path.join(base, "ImageSets"), exist_ok=True)
                     with replacing(os.path.join(base, "ImageSets", "train.txt")) as part, open(part, "w") as f:
                         f.write("".join(name + "\n" for name in names))
-            if tracks:
+            if wanted["tracking"]:
                 for sub in ("label_02", "calib"):
                     os.makedirs(os.path.join(folder, "tracking", sub), exist_ok=True)
-                export.kitti_tracking(os.path.join(folder, "tracking", "label_02", "0000.txt"), rows, self.classes, link)
+                calib = sequence.kitti_calibration()
+                export.kitti_tracking(os.path.join(folder, "tracking", "label_02", "0000.txt"), rows, self.classes, calib, kept)
                 export.kitti_calib(os.path.join(folder, "tracking", "calib", "0000.txt"), calib)
+            if wanted["tracklets"]:
+                from .kitti import write_tracklets
+                write_tracklets(os.path.join(folder, "tracklet_labels.xml"), rows, self.classes)
+            if scene is not None:
+                scene.finish()
+                left_out.append(sorted(scene.renamed))
             return written, boxes, left_out
 
         try:
@@ -395,8 +427,10 @@ class Labeling(ClassHistory):
             QtWidgets.QMessageBox.critical(self.window, t("label_export"), str(error))
             return
         text = t("status_exported", f=written, b=boxes, folder=folder)
-        if any(left_out):
+        if any(left_out[:2]):
             text += "  ·  " + t("export_skipped", n=left_out[0], b=left_out[1])
+        if len(left_out) > 2 and left_out[2]:
+            text += "  ·  " + t("export_nuscenes_renamed", names=", ".join(left_out[2]))
         self.status(text, 15000)
 
     def load_frame_labels(self, folder=None):
@@ -1021,10 +1055,18 @@ class Labeling(ClassHistory):
         return list(self.frame_ids) if self.sequence is not None else [None]
 
     def _boxes_of(self, key):
+        """Boxes of a frame: as last saved in the work folder, else as the dataset itself has them."""
         if key not in self.box_store and key is not None:
-            path = os.path.join(self.sequence.folder, "boxes", self.sequence.names[key] + ".json")
-            self.box_store[key] = box_labels.load(path) if os.path.isfile(path) else []
-            self._boxes_saved[key] = copy.deepcopy(self.box_store[key])
+            path = self.sequence.box_path(key)
+            if os.path.isfile(path):
+                found = box_labels.load(path)
+            else:
+                count = len(self.classes)
+                found = self.sequence.ground_truth(key, datasets.resolver(self.classes))
+                if len(self.classes) != count:
+                    self._classes_changed(redraw=False)
+            self.box_store[key] = found
+            self._boxes_saved[key] = copy.deepcopy(found)
         return self.box_store.setdefault(key, [])
 
     def _pose(self, key):

@@ -3,10 +3,11 @@ import os
 
 import numpy as np
 
+from . import kitti
 from .labels import IGNORE, UNLABELED
 from .safeio import replacing
 
-AXES_TO_CAMERA = np.array([[0.0, -1.0, 0.0, 0.0], [0.0, 0.0, -1.0, 0.0], [1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0]])
+AXES_TO_CAMERA = kitti.AXES_TO_CAMERA
 
 
 def class_config(classes, counts=None):
@@ -77,57 +78,22 @@ def pcdet_boxes(path, boxes, classes):
 
 def rectified(calib):
     """4x4 transform from the LiDAR to the rectified camera frame of KITTI labels (R0_rect · Tr_velo_to_cam)."""
-    rect, link = np.eye(4), np.eye(4)
-    rect[:3, :3] = calib["R0_rect"]
-    link[:3, :] = calib["Tr_velo_to_cam"]
-    return rect @ link
+    return kitti.rectified(calib)
 
 
-def _camera_box(box, link):
-    """(h, w, l, x, y, z, rotation_y) of a LiDAR box in a camera frame: bottom centre, turn about camera y."""
-    length, width, height = box["size"]
-    bottom = np.array([box["center"][0], box["center"][1], box["center"][2] - height / 2.0, 1.0])
-    x, y, z = (link @ bottom)[:3]
-    heading = link[:3, :3] @ np.array([np.cos(box["yaw"]), np.sin(box["yaw"]), 0.0])
-    return height, width, length, x, y, z, float(np.arctan2(-heading[2], heading[0]))
-
-
-def kitti_objects(path, boxes, classes, to_camera=None):
-    """Boxes as KITTI object labels: type truncated occluded alpha bbox(4) h w l x y z rotation_y.
-
-    Locations are the bottom centre of each box in the camera frame. `to_camera` is the 4x4 LiDAR-to-camera
-    transform (rectified(); without one the usual axis convention is used: camera x = -LiDAR y, y = -z, z = x).
-    Truncation and occlusion are written as 0, the viewing angle as -10 and the image box as zeros,
-    because they need a camera image. A frame without boxes gets an empty file.
-    """
-    link = AXES_TO_CAMERA if to_camera is None else np.asarray(to_camera, np.float64)
-    with replacing(path) as part, open(part, "w", encoding="utf-8") as f:
-        for box in boxes:
-            h, w, l, x, y, z, turn = _camera_box(box, link)
-            f.write(f"{_token(classes.name(box['class']))} 0.00 0 -10.00 0.00 0.00 0.00 0.00 "
-                    f"{h:.2f} {w:.2f} {l:.2f} {x:.2f} {y:.2f} {z:.2f} {turn:.2f}\n")
+def kitti_objects(path, boxes, classes, calib=None, kept=(), size=None):
+    """One frame of KITTI object labels (see kitti.write_objects)."""
+    kitti.write_objects(path, boxes, classes, calib, kept, size)
 
 
 def kitti_calib(path, calib):
     """A KITTI object calibration file: P0..P3, R0_rect, Tr_velo_to_cam (and Tr_imu_to_velo when known)."""
-    keys = ["P0", "P1", "P2", "P3", "R0_rect", "Tr_velo_to_cam"] + (["Tr_imu_to_velo"] if "Tr_imu_to_velo" in calib else [])
-    with replacing(path) as part, open(part, "w") as f:
-        f.writelines(f"{key}: " + " ".join(f"{v:.12e}" for v in np.ravel(calib[key])) + "\n" for key in keys)
+    kitti.write_calibration(path, calib)
 
 
-def kitti_tracking(path, rows, classes, to_camera=None):
-    """Boxes of a whole sequence as KITTI tracking labels (label_02):
-    frame track_id type truncated occluded alpha bbox(4) h w l x y z rotation_y.
-
-    rows are (frame number, box); the object number of a box is its track id (-1 for boxes without one).
-    """
-    link = AXES_TO_CAMERA if to_camera is None else np.asarray(to_camera, np.float64)
-    with replacing(path) as part, open(part, "w", encoding="utf-8") as f:
-        for frame, box in rows:
-            h, w, l, x, y, z, turn = _camera_box(box, link)
-            track = int(box.get("instance", 0)) or -1
-            f.write(f"{frame} {track} {_token(classes.name(box['class']))} 0 0 -10.000000 0.000000 0.000000 0.000000 "
-                    f"0.000000 {h:.6f} {w:.6f} {l:.6f} {x:.6f} {y:.6f} {z:.6f} {turn:.6f}\n")
+def kitti_tracking(path, rows, classes, calib=None, kept=()):
+    """A sequence of KITTI tracking labels (see kitti.write_tracking)."""
+    kitti.write_tracking(path, rows, classes, calib, kept)
 
 
 def pcdet_points(path, xyz, intensity=None):

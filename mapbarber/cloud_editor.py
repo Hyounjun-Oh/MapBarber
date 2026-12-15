@@ -6,7 +6,7 @@ import numpy as np
 import vtk
 from vtk.util import numpy_support
 
-from . import cloud, convert, formats, frames, labels, loss
+from . import cloud, convert, datasets, formats, frames, labels, loss
 from .chunk_view import PointChunkView
 from .editor import Editor
 from .formats import CLOUD, GRID, VOXEL
@@ -147,8 +147,8 @@ class CloudEditor(Labeling, Editor):
 
     def read(self, path):
         """A file gives (xyz, table); a folder of frames gives a Sequence with its first frame already read."""
-        if os.path.isdir(path):
-            sequence = frames.Sequence(path)
+        if formats.detect(path) == formats.FRAMES:
+            sequence = datasets.open_sequence(path)
             sequence.load(0)
             return sequence
         return formats.read_cloud(path)
@@ -166,6 +166,8 @@ class CloudEditor(Labeling, Editor):
             self.panel_values.update(stop_bends=False, gap=0.3, object_gap=0.5)
             if os.path.isfile(payload.class_file):
                 self.classes = labels.ClassList.load(payload.class_file)
+            elif payload.dataset_classes() is not None:
+                self.classes = payload.dataset_classes()
             elif payload.layout != "folder":
                 self.classes = labels.ClassList("semantickitti")
             self.active_class = self.classes.numbers()[0] if len(self.classes) else labels.UNLABELED
@@ -205,7 +207,7 @@ class CloudEditor(Labeling, Editor):
         self.refresh(render=not fresh, progress=progress)
 
     def export(self, path, fmt=None):
-        if self.sequence is not None and os.path.isdir(path):
+        if self.sequence is not None and formats.detect(path) == formats.FRAMES:
             self._save_frames()
         else:
             self._write_labeled(path, fmt)
@@ -233,7 +235,7 @@ class CloudEditor(Labeling, Editor):
 
     def keeps_path(self, path):
         """Saving the frames on screen to a single file exports a copy; the document stays the frame folder."""
-        return self.sequence is not None and not os.path.isdir(path)
+        return self.sequence is not None and formats.detect(path) != formats.FRAMES
 
     def _after_change(self):
         """Redraw the chunks the last removal or undo touched."""
@@ -609,6 +611,9 @@ class CloudEditor(Labeling, Editor):
             self.view.clear()
         chunks = list(chunks)
         filters = self._filters()
+        if everything and filters is not None and self.selected.any():
+            ids = self.selection  # what is hidden is protected: deleting or labeling the selection must not reach it
+            self.selected[ids[~self.shown(self.cloud.xyz[ids], filters)]] = False
         mode = self._colour_setup() if everything else self._mode
         self._mode = mode
         levels = self._levels(chunks)
@@ -745,12 +750,11 @@ class CloudEditor(Labeling, Editor):
         changed = ids
         if kind == "add":
             self.selected[ids] = False
-        elif kind == "remove":
-            self.selected[ids] = self.cloud.alive[ids]
         else:
-            changed = np.union1d(self.selection, ids)
-            self.selected[:] = False
-            self.selected[ids] = self.cloud.alive[ids]
+            if kind == "replace":
+                changed = np.union1d(self.selection, ids)
+                self.selected[:] = False
+            self.selected[ids] = self.cloud.alive[ids] & self.shown(self.cloud.xyz[ids])
         self.refresh(self.chunks.touched(changed))
         self.status(self.tr("selection_back") + f": {int(self.selected.sum())}")
 

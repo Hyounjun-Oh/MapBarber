@@ -336,7 +336,8 @@ def test_standard_shortcuts(workbench):
     expected = {"Ctrl+O": "Open…", "Ctrl+S": "Save", "Ctrl+Shift+S": "Save As / Export…", "Ctrl+Z": "Undo",
                 "Ctrl+Shift+Z": "Redo", "Ctrl+Y": "Redo", "Ctrl+W": "Close tab", "Ctrl+Q": "Quit", "Ctrl+Tab": "Next tab",
                 "F1": "Controls", "F11": "Full screen", "Ctrl+0": "Fit to window", "H": "Navigate", "B": "Pen",
-                "L": "Line", "R": "Rectangle", "G": "Fill", "I": "Measure", "[": "Smaller brush", "]": "Larger brush"}
+                "L": "Line", "R": "Rectangle", "G": "Fill", "I": "Measure", "[": "Smaller brush", "]": "Larger brush",
+                "Esc": "Back to Navigate, then deselect"}
     for sequence, label in expected.items():
         assert bound(sequence) == [label], (sequence, bound(sequence))
     window.close_all(ask=False)
@@ -344,7 +345,7 @@ def test_standard_shortcuts(workbench):
     pump()
     for sequence, label in {"V": "Select", "E": "Erase", "Delete": "Delete selection", "Backspace": "Undo last selection step",
                             "Ctrl+A": "Select all visible", "Ctrl+Shift+I": "Invert selection", "Ctrl+D": "Clear selection",
-                            "Escape": "Clear selection", "7": "Top", "1": "Front", "3": "Side", "Home": "Isometric"}.items():
+                            "Escape": "Back to Navigate, then deselect", "7": "Top", "1": "Front", "3": "Side", "Home": "Isometric"}.items():
         assert bound(sequence) == [label], (sequence, bound(sequence))
     assert_unambiguous()
     window.close_all(ask=False)
@@ -834,6 +835,49 @@ def test_conversions_between_cloud_and_voxels_lose_nothing(workbench):
         (document.cloud if hasattr(document, "cloud") else document.map).mark_saved()
     window.close_all(ask=False)
     assert not dialogs
+
+
+def test_what_a_slice_or_range_hides_leaves_the_selection(workbench):
+    """Hidden points are protected: deleting the selection must not take them, also not after stepping back."""
+    from mapbarber.formats import CLOUD, VOXEL
+    window, _folder, pump, dialogs = workbench
+    line = np.column_stack([np.arange(0, 10, 0.5), np.zeros(20), np.zeros(20)])
+    editor = window.show_document(CLOUD, (line, None))
+    pump()
+    editor.select_all()
+    editor.clear_selection()
+    editor.select_all()
+    editor.slice.axes.button(0).click()
+    editor.slice.enabled.setChecked(True)
+    editor.slice.position.setValue(4.1)
+    pump()
+    assert editor.selection.tolist() == list(range(9))
+    editor.clear_selection()
+    for _ in range(3):  # back through steps made while everything was visible
+        editor.selection_back()
+        assert (line[editor.selection, 0] <= 4.1).all()
+    editor.select_all()
+    editor.delete_selection()
+    assert editor.cloud.removed() == 9 and len(editor.cloud) == 11
+    editor.undo()
+    editor.restore_view()
+    editor.select_all()
+    editor.ranges.pairs[0][0].setValue(6.9)
+    pump()
+    assert editor.selection.tolist() == list(range(14, 20))
+
+    editor = window.show_document(VOXEL, floor_map())
+    pump()
+    editor.select_all()
+    editor.slice.axes.button(0).click()
+    editor.slice.enabled.setChecked(True)
+    pump()
+    half = len(editor.selected)
+    assert 0 < half < len(editor.map)
+    editor.clear_selection()
+    for _ in range(2):
+        editor.selection_back()
+        assert len(editor.selected) <= half
 
 
 def test_slice_plane_can_be_tilted(workbench):
