@@ -3,6 +3,8 @@
 #include <Eigen/Dense>
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <cstdio>
 #include <filesystem>
 #include <map>
 #include <numeric>
@@ -96,6 +98,7 @@ Points LabelEditor::where(Test test) const {
 Points LabelEditor::writable(const Points& points) const {
     Points out;
     for (const auto& part : points) {
+        if (paint_frame && part.frame != *paint_frame) continue;
         const Frame& frame = const_cast<Document&>(document_).frame(part.frame);
         std::vector<std::uint32_t> ids;
         for (const auto p : part.ids) {
@@ -570,8 +573,9 @@ LabelEditor::Labeled LabelEditor::label(const Points& points, std::uint16_t numb
     Points allowed;
     if (number == labels::kUnlabeled) {  // protection keeps points from being relabeled, never from being cleared
         const Rule kept = std::exchange(rule, Rule::All);
+        const auto only = std::exchange(paint_frame, std::nullopt);
         allowed = writable(points);
-        rule = kept;
+        rule = kept, paint_frame = only;
     } else {
         allowed = writable(points);
     }
@@ -675,7 +679,7 @@ std::size_t LabelEditor::fill_gaps(double radius) {  // labels.suggest
     return changed;
 }
 
-LabelEditor::Carried LabelEditor::propagate(double radius, const Progress& progress) {
+LabelEditor::Carried LabelEditor::propagate(double radius, const Progress& progress, const std::function<bool()>& stop) {
     Carried out;
     std::set<std::uint16_t> still;
     for (const auto number : document_.classes().numbers())
@@ -694,6 +698,7 @@ LabelEditor::Carried LabelEditor::propagate(double radius, const Progress& progr
     Step step(*this);
     for (std::size_t done = 0; done < targets.size(); ++done) {
         if (progress) progress(done, targets.size());
+        if (stop && stop()) break;
         const Frame& frame = document_.frame(targets[done]);
         std::vector<std::uint16_t> guess(frame.size(), 0);
         const auto n = static_cast<std::ptrdiff_t>(frame.size());
@@ -1181,6 +1186,44 @@ void LabelEditor::save(bool inside) {
         frame.saved_labels = frame.label_state, frame.saved_boxes = frame.box_state;
     }
     saved_classes_ = class_state_;
+}
+
+bool LabelEditor::save_labels_only() {
+    if (document_.sequence()) return save(), true;
+    const Frame& frame = document_.frame(0);
+    if (frame.point_state != frame.saved_points || document_.not_on_disk().size()) return false;
+    save(false);
+    return true;
+}
+
+namespace {
+double six_places(double value) {  // Python's round(value, 6): the decimal rounding of the exact value, read back
+    char text[64];
+    std::snprintf(text, sizeof text, "%.6f", value);
+    return std::strtod(text, nullptr);
+}
+}  // namespace
+
+nlohmann::ordered_json LabelEditor::boxes_shown() const {
+    nlohmann::ordered_json rows = nlohmann::ordered_json::array();
+    for (const auto index : shown_) {
+        const Frame& frame = const_cast<Document&>(document_).frame(index);
+        for (const auto& box : frame.boxes) {
+            const labels::Box world = document_.sequence() ? labels::moved(box, frame.pose) : box;
+            nlohmann::ordered_json row;
+            row["class"] = world.cls;
+            row["name"] = document_.classes().name(world.cls);
+            row["instance"] = world.instance;
+            for (const char* key : {"center", "size"}) {
+                const auto& v = std::string(key) == "center" ? world.center : world.size;
+                row[key] = {six_places(v[0]), six_places(v[1]), six_places(v[2])};
+            }
+            row["yaw"] = six_places(world.yaw);
+            row["points"] = box.extra.contains("points") ? box.extra["points"] : nlohmann::ordered_json(0);
+            rows.push_back(std::move(row));
+        }
+    }
+    return {{"boxes", std::move(rows)}};
 }
 
 namespace {

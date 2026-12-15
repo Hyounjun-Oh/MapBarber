@@ -1,6 +1,6 @@
 // Point files: PCD (ascii, binary), PLY (ascii, binary either endianness), text (.xyz .txt .csv), raw LiDAR
-// .bin scans and .npy arrays — read into a RecordTable and written back like the Python version's formats.py.
-// LAS/LAZ and .npz are not ported yet (they throw).
+// .bin scans, .npy arrays and LAS/LAZ (las.hpp) — read into a RecordTable and written back like the Python version's
+// formats.py. .npz point archives are read by their centers / points / xyz array.
 #pragma once
 
 #include <filesystem>

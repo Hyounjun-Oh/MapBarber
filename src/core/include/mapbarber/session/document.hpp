@@ -66,6 +66,13 @@ public:
     const std::string& name(std::size_t index) const { return names_[index]; }
     const frames::Sequence* sequence() const noexcept { return sequence_.get(); }
     bool has_intensity() const noexcept { return intensity_; }
+    // Numeric point fields that can colour the points (cloud_editor.colour_modes): every one the points have but
+    // x y z, colours and labels, in the order of the file.
+    const std::vector<std::string>& number_fields() const noexcept { return fields_; }
+    // The field that stands where intensity goes (Frame::own), so that it colours the points: intensity at first.
+    // Changing it reads that field into every frame read so far; frames read later take it too.
+    const std::string& coloured_field() const noexcept { return coloured_; }
+    void colour_by(const std::string& field);
     bool has_rgb() const noexcept { return rgb_; }
     labels::ClassList& classes() noexcept { return classes_; }
     const labels::ClassList& classes() const noexcept { return classes_; }
@@ -73,6 +80,11 @@ public:
     Frame& frame(std::size_t index);             // read when first wanted
     bool loaded(std::size_t index) const { return frames_[index] != nullptr; }
     Eigen::Matrix4d pose(std::size_t index) const;
+    // Frame poses from a file (frames::Sequence::use_poses), or none at all; frames read so far move with them.
+    void use_poses(const std::filesystem::path& path);
+    void drop_poses();
+    // Points of a frame without reading it where the file tells (raw scans), else as read (frames.Sequence.estimate).
+    std::size_t estimate(std::size_t index);
     bool labeled(std::size_t index) const;       // has a label file or labels of the dataset
     bool boxed(std::size_t index) const;         // may have boxes: a box file, or a dataset's own
     // Gives the memory of a frame back, unless it was edited (its file does not hold what undo steps refer to).
@@ -109,6 +121,8 @@ private:
     std::vector<std::unique_ptr<Frame>> frames_;
     labels::ClassList classes_;
     bool intensity_ = false, rgb_ = false, wide_objects_ = false;
+    std::vector<std::string> fields_;
+    std::string coloured_ = "intensity";
 };
 
 }  // namespace mapbarber::session

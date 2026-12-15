@@ -1,5 +1,5 @@
 // Opening a folder of frames or one sequence of a benchmark dataset (`folder::part`) — datasets.py of the Python
-// version. Readers so far: KITTI object / tracking / raw tracklets (nuScenes and Argoverse 2 follow).
+// version. Readers: nuScenes, Argoverse 2 and KITTI object / tracking / raw tracklets, tried in this order.
 #pragma once
 
 #include <filesystem>

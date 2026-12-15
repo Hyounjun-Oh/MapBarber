@@ -81,14 +81,53 @@ QIcon swatch(const std::array<int, 3>& rgb) {
 }
 
 std::optional<ClassAnswer> ask_class(QWidget* parent, const Translator& tr, const labels::ClassList& classes, std::uint16_t number, bool fresh, bool unattended) {
-    const auto rgb = classes.rgb(number);
-    ClassAnswer out{fresh ? tr("class_new_name") : QString::fromStdString(classes.name(number)), QColor(rgb[0], rgb[1], rgb[2])};
-    if (unattended) return out;
-    bool chosen = false;
-    out.name = QInputDialog::getText(parent, tr(fresh ? "class_add" : "class_edit"), tr("class_name"), QLineEdit::Normal, out.name, &chosen).trimmed();
-    if (!chosen || out.name.isEmpty()) return std::nullopt;
-    if (const QColor other = QColorDialog::getColor(out.colour, parent, tr("class_colour")); other.isValid()) out.colour = other;
-    return out;
+    const labels::ClassInfo* info = fresh ? nullptr : classes.find(number);
+    const auto rgb = fresh ? labels::shade(number) : classes.rgb(number);
+    ClassAnswer out{number, fresh ? QString() : QString::fromStdString(classes.name(number)), QColor(rgb[0], rgb[1], rgb[2]),
+                    info ? info->role : labels::Role::Obstacle, info && info->wins, info && info->soft};
+    const auto named = [](ClassAnswer answer) {
+        answer.name = answer.name.trimmed();
+        if (answer.name.isEmpty()) answer.name = QString("class %1").arg(answer.number);
+        return answer;
+    };
+    if (unattended) return named(out);
+    QDialog dialog(parent);
+    dialog.setWindowTitle(tr(fresh ? "class_add" : "class_edit"));
+    auto* form = new QFormLayout(&dialog);
+    auto* number_box = whole(&dialog, 1, 65535, number);
+    number_box->setEnabled(fresh);
+    auto* name_box = new QLineEdit(out.name, &dialog);
+    auto* colour_button = new QPushButton(&dialog);
+    const auto paint = [&] { colour_button->setIcon(swatch({out.colour.red(), out.colour.green(), out.colour.blue()})), colour_button->setIconSize(QSize(32, 16)); };
+    QObject::connect(colour_button, &QPushButton::clicked, &dialog, [&] {
+        if (const QColor other = QColorDialog::getColor(out.colour, &dialog, tr("class_colour")); other.isValid()) out.colour = other, paint();
+    });
+    paint();
+    auto* role_box = choice(&dialog);
+    for (const auto role : {labels::Role::Obstacle, labels::Role::Free, labels::Role::Ignore})
+        role_box->addItem(tr(("role_" + std::string(labels::role_name(role))).c_str()), static_cast<int>(role));
+    role_box->setCurrentIndex(static_cast<int>(out.role));
+    role_box->setToolTip(tr("role_tip"));
+    form->addRow(tr("class_number"), number_box);
+    form->addRow(tr("class_name"), name_box);
+    form->addRow(tr("class_colour"), colour_button);
+    form->addRow(tr("class_role"), role_box);
+    auto* wins = new QCheckBox(tr("class_wins"), &dialog);
+    wins->setChecked(out.wins), wins->setToolTip(tr("class_wins_tip"));
+    form->addRow(wins);
+    auto* soft = new QCheckBox(tr("class_soft"), &dialog);
+    soft->setChecked(out.soft), soft->setToolTip(tr("class_soft_tip"));
+    form->addRow(soft);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    form->addRow(buttons);
+    if (dialog.exec() != QDialog::Accepted) return std::nullopt;
+    out.number = static_cast<std::uint16_t>(number_box->value());
+    out.name = name_box->text();
+    out.role = static_cast<labels::Role>(role_box->currentData().toInt());
+    out.wins = wins->isChecked(), out.soft = soft->isChecked();
+    return named(out);
 }
 
 std::optional<Band> ask_band(QWidget* parent, const Translator& tr, double low, double high, bool unattended) {
@@ -107,15 +146,9 @@ std::optional<Band> ask_band(QWidget* parent, const Translator& tr, double low, 
     return Band{std::min(from->value(), to->value()), std::max(from->value(), to->value()), free->isChecked()};
 }
 
-void apply_class(labels::ClassList& classes, std::uint16_t number, const ClassAnswer& answer) {
-    const std::vector<int> rgb = {answer.colour.red(), answer.colour.green(), answer.colour.blue()};
-    const std::string name = answer.name.toStdString();
-    if (const auto* info = classes.find(number)) {
-        const auto kept = *info;
-        classes.set(number, name, rgb, kept.role, kept.wins, kept.soft);
-    } else {
-        classes.set(number, name, rgb, labels::guess_role(name));
-    }
+void apply_class(labels::ClassList& classes, const ClassAnswer& answer) {
+    classes.set(answer.number, answer.name.toStdString(), std::vector<int>{answer.colour.red(), answer.colour.green(), answer.colour.blue()}, answer.role,
+                answer.wins, answer.soft);
 }
 
 Sections::Sections(QWidget* parent) : QScrollArea(parent) {
@@ -200,15 +233,24 @@ Panel::Panel(QWidget* parent) : Sections(parent) {
     for (auto* b : {class_add, class_edit, class_remove}) row->addWidget(b);
     form->addRow(row);
     row = new QHBoxLayout();
+    row->addWidget(presets = choice(this), 1);
+    row->addWidget(classes_save = button(nullptr, "classes_save", "button_list_save"));
+    form->addRow(row);
+    classes->header()->setSectionsClickable(true);  // the eye or the lock in the header: for every class at once
+    row = new QHBoxLayout();
     row->addWidget(rule = choice(this), 1), row->addWidget(rule_class = choice(this), 1);
     auto* label = new QLabel(this);
     texts_.push_back({label, "rule", "rule_tip"});
     form->addRow(label, row);
     apply = button(form, "label_assign", "button_apply", "add", "label_assign_tip");
     apply->setMinimumHeight(32);
-    clear = button(form, "label_clear", "button_tag_clear");
+    row = new QHBoxLayout();
+    row->addWidget(clear = button(nullptr, "label_clear", "button_tag_clear"));
+    row->addWidget(solo = button(nullptr, "label_solo", "button_solo", nullptr, "label_solo_tip"));
+    form->addRow(row);
     select_class = button(form, "label_select_class", "button_select_class", "select");
     load_labels = button(form, "labels_load", "button_labels_open", nullptr, "labels_load_tip");
+    labels_only = button(form, "labels_only", "button_labels_save", nullptr, "labels_only_tip");
     export_labels = button(form, "label_export", "button_export", nullptr, "label_export_tip");
 
     form = section("boxes", "bbox", kAmber, "boxes_tip");
@@ -248,6 +290,7 @@ Panel::Panel(QWidget* parent) : Sections(parent) {
     select_strays = button(form, "boxes_select_stray", "button_strays", "select", "boxes_stray_tip");
     select_left = button(form, "boxes_select_left", "button_leftovers", "select", "boxes_left_tip");
     take_left = button(form, "boxes_take_left", "button_absorb", "add", "boxes_left_tip");
+    boxes_export = button(form, "boxes_export", "button_export_boxes");
 
     form = section("smart", "smart", kViolet, "smart_tip");
     field(form, "smart_mode", smart = choice(this));
@@ -282,6 +325,23 @@ Panel::Panel(QWidget* parent) : Sections(parent) {
 
     const int above = column_->count();
     form = section("frames", "frames", kBlue);
+    form->addRow(frame_list = new QListWidget(this));
+    frame_list->setSelectionMode(QAbstractItemView::ExtendedSelection), frame_list->setMaximumHeight(150);
+    texts_.push_back({frame_list, nullptr, "frames_tip"});
+    row = new QHBoxLayout();
+    row->addWidget(frames_back = button(nullptr, "", "button_frames_show", nullptr, "frames_previous"));
+    row->addWidget(frames_show = button(nullptr, "frames_show", "button_frames_show", "select", "frames_tip"), 1);
+    row->addWidget(frames_forward = button(nullptr, "", "button_frames_show", nullptr, "frames_next"));
+    frames_back->setIcon({}), frames_forward->setIcon({});
+    frames_back->setText("◀"), frames_forward->setText("▶");
+    form->addRow(row);
+    field(form, "frames_paint", paint_frame = choice(this), "frames_paint_tip");
+    form->addRow(pose_source = new QLabel(this));
+    pose_source->setWordWrap(true);
+    row = new QHBoxLayout();
+    row->addWidget(choose_poses = button(nullptr, "frames_choose_poses", "button_poses", nullptr, "frames_poses_tip"));
+    row->addWidget(no_poses = button(nullptr, "frames_no_poses", "button_poses_off", nullptr, "frames_no_poses_tip"));
+    form->addRow(row);
     field(form, "frames_radius", frame_radius = spin(this, 0.001, 1e5, 0.10, 0.01));
     propagate = button(form, "frames_propagate", "button_propagate", "add", "frames_propagate_tip");
     conflicts = button(form, "frames_conflicts", "button_conflict", "select", "frames_conflicts_tip");
@@ -318,9 +378,12 @@ Panel::Panel(QWidget* parent) : Sections(parent) {
     form = section("ruler", "ruler", kGold, "ruler_tip");
     form->addRow(measured = new QLabel(this));
     measured->setWordWrap(true), measured->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    add_measurements(form, measurements, ruler_remove);
     ruler_clear = button(form, "ruler_clear", "button_ruler_clear");
     add_slice_sections(*this);
     column_->addStretch(1);
+    column_->addWidget(legend = new QLabel(this));  // what the colours mean, at the foot of the panel
+    legend->setWordWrap(true), legend->setStyleSheet("color: gray;");
 }
 
 QFormLayout* Sections::section(const char* title, const char* icon, const char* colour_name, const char* tip) {
@@ -343,20 +406,32 @@ QFormLayout* Sections::section(const char* title, const char* icon, const char* 
     return form;
 }
 
+void tint(QPushButton* button, const std::array<int, 3>& rgb) {
+    const QColor c(rgb[0], rgb[1], rgb[2]);
+    button->setStyleSheet(QString("QPushButton { border: 1px solid %1; border-radius: 4px; padding: 4px 8px; background-color: rgba(%2, %3, %4, 0.16); }"
+                                  "QPushButton:hover { background-color: rgba(%2, %3, %4, 0.32); } QPushButton:pressed { background-color: rgba(%2, %3, %4, 0.5); }"
+                                  "QPushButton:disabled { color: #80868f; border-color: #555a64; background-color: transparent; }")
+                              .arg(c.name()).arg(c.red()).arg(c.green()).arg(c.blue()));
+}
+
 QPushButton* Sections::button(QFormLayout* form, const char* text, const char* icon, const char* role, const char* tip) {
     auto* out = new QPushButton(this);
     out->setIcon(QIcon(QString(":/icons/%1.png").arg(icon)));
     if (role) {
         const QColor c(std::string_view(role) == "danger" ? kRed : std::string_view(role) == "add" ? kGreen : kPink);
-        out->setStyleSheet(QString("QPushButton { border: 1px solid %1; border-radius: 4px; padding: 4px 8px; background-color: rgba(%2, %3, %4, 0.16); }"
-                                   "QPushButton:hover { background-color: rgba(%2, %3, %4, 0.32); } QPushButton:pressed { background-color: rgba(%2, %3, %4, 0.5); }"
-                                   "QPushButton:disabled { color: #80868f; border-color: #555a64; background-color: transparent; }")
-                               .arg(c.name()).arg(c.red()).arg(c.green()).arg(c.blue()));
+        tint(out, {c.red(), c.green(), c.blue()});
     }
     out->setFocusPolicy(Qt::NoFocus);  // Enter labels the selection, whatever was clicked last
     if (form) form->addRow(out);
     texts_.push_back({out, text, tip});
     return out;
+}
+
+void Sections::add_measurements(QFormLayout* form, QListWidget*& list, QPushButton*& remove) {
+    form->addRow(list = new QListWidget(this));
+    list->setMaximumHeight(96), list->setVisible(false);
+    remove = button(form, "ruler_remove", "button_ruler_clear");
+    remove->setVisible(false);
 }
 
 QLabel* Sections::field(QFormLayout* form, const char* text, QWidget* widget, const char* tip) {
@@ -379,7 +454,16 @@ void Sections::set_texts(const Translator& tr) {
 
 void Panel::set_texts(const Translator& tr) {
     Sections::set_texts(tr);
-    classes->setHeaderLabels({tr("class_name"), tr("class_points"), tr("shown_column"), tr("locked_column")});
+    tr_ = &tr, write_legend();
+    classes->setHeaderLabels({tr("class_name"), tr("class_points"), QString(), QString()});
+    classes->headerItem()->setIcon(kShown, QIcon(":/icons/display.png"));  // an eye and a lock, drawn: emoji need a font not every computer has
+    classes->headerItem()->setIcon(kLocked, QIcon(":/icons/lock.png"));
+    for (const int column : {kShown, kLocked}) classes->headerItem()->setToolTip(column, tr("class_all_tip"));
+    const QSignalBlocker quiet(presets);
+    presets->clear();
+    presets->addItem(tr("classes_preset"), QString());
+    for (const char* name : {"indoor", "semantickitti", "las", "blank"}) presets->addItem(tr(("preset_" + std::string(name)).c_str()), QString(name));
+    presets->addItem(tr("classes_load"), QString("file"));
     boxes->setHeaderLabels({tr("class_name"), tr("instance_number"), tr("boxes_size_short")});
     objects->setHeaderLabels({tr("instance_number"), tr("class_name"), tr("class_points")});
     set_entries(rule, {tr("rule_unlabeled"), tr("rule_all"), tr("rule_only")});
@@ -391,7 +475,11 @@ void Panel::set_defaults(bool sequence) {  // cloud_editor.set_document
     sequence_ = sequence, show_parts();
 }
 
-void Panel::set_mode(bool labeling) { labeling_ = labeling, show_parts(); }
+void Panel::set_mode(bool labeling) { labeling_ = labeling, show_parts(), write_legend(); }
+
+void Panel::write_legend() {
+    if (tr_) legend->setText((*tr_)("cloud_legend") + (labeling_ ? "\n" + (*tr_)("label_legend") : QString()));
+}
 
 void Panel::show_parts() {
     const auto among = [](const std::vector<QWidget*>& some, QWidget* one) { return std::find(some.begin(), some.end(), one) != some.end(); };

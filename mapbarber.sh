@@ -24,7 +24,7 @@ MODE="${MAPBARBER_TOOLS:-auto}"
 MAMBA_VERSION=2.10.0-0
 MAMBA_SUM_x86_64=701f39c06f8e6a670a0e186c8479b9e5c0502a2f0cda6cef65d83bdd2875e8bd
 MAMBA_SUM_aarch64=3bb56786e21b9b24024f599fe9185b4a59dc3f9f59937a42311ee583adbbb23c
-PRIVATE_PACKAGES=(cxx-compiler "cmake>=3.22" make "qt6-main>=6.6" libgl-devel libopengl-devel "eigen=3.4" "nlohmann_json>=3.10" zlib)
+PRIVATE_PACKAGES=(cxx-compiler "cmake>=3.22" make "qt6-main>=6.6" libgl-devel libopengl-devel "eigen=3.4" "nlohmann_json>=3.10" zlib lz4-c zstd laszip)
 
 say() { echo "mapbarber: $*" >&2; }
 stop() { say "$@"; exit 1; }
@@ -86,7 +86,7 @@ build() {
   [ "$free" -lt "$jobs" ] && jobs="$free"
   [ "$jobs" -lt 1 ] && jobs=1
   say "building (a minute or two) ..."
-  if ! inside "$how" cmake --build "$BUILD" --target mapbarber --parallel "$jobs" >>"$LOG" 2>&1; then
+  if ! inside "$how" cmake --build "$BUILD" --target mapbarber mapbarber-cli --parallel "$jobs" >>"$LOG" 2>&1; then
     grep -E "error:|No space left|Killed|cannot find" "$LOG" | tail -n 10 >&2 || true
     return 1
   fi
@@ -110,25 +110,51 @@ from_system() {
   if have apt-get; then
     as_root apt-get update -qq >>"$LOG" 2>&1 || true  # a broken source of some other program is no reason to stop
     apt-cache show qt6-base-dev >/dev/null 2>&1 || { say "this system's packages are too old (no Qt 6)"; return 1; }
-    wanted=(g++ cmake make qt6-base-dev libqt6opengl6-dev libgl-dev libopengl-dev libgl1-mesa-dri libeigen3-dev nlohmann-json3-dev zlib1g-dev)
+    wanted=(g++ cmake make qt6-base-dev libqt6opengl6-dev libgl-dev libopengl-dev libgl1-mesa-dri libeigen3-dev nlohmann-json3-dev zlib1g-dev liblz4-dev libzstd-dev)
     for name in "${wanted[@]}"; do if apt-cache show "$name" >/dev/null 2>&1; then known+=("$name"); fi; done
     say "installing: ${known[*]}"
     as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${known[@]}" >>"$LOG" 2>&1
   elif have dnf; then
     dnf -q list qt6-qtbase-devel >/dev/null 2>&1 || { say "this system's packages are too old (no Qt 6)"; return 1; }
-    wanted=(gcc-c++ cmake make qt6-qtbase-devel mesa-libGL-devel libglvnd-devel mesa-dri-drivers eigen3-devel json-devel zlib-devel)
+    wanted=(gcc-c++ cmake make qt6-qtbase-devel mesa-libGL-devel libglvnd-devel mesa-dri-drivers eigen3-devel json-devel zlib-devel lz4-devel libzstd-devel)
     say "installing: ${wanted[*]}"
     as_root dnf install -y "${wanted[@]}" >>"$LOG" 2>&1
   elif have pacman; then
-    wanted=(gcc cmake make qt6-base libglvnd mesa eigen nlohmann-json zlib)
+    wanted=(gcc cmake make qt6-base libglvnd mesa eigen nlohmann-json zlib lz4 zstd)
     say "installing: ${wanted[*]}"
     as_root pacman -S --needed --noconfirm "${wanted[@]}" >>"$LOG" 2>&1
   elif have zypper; then
-    wanted=(gcc-c++ cmake make qt6-base-common-devel qt6-widgets-devel qt6-opengl-devel qt6-openglwidgets-devel qt6-concurrent-devel Mesa-libGL-devel libglvnd-devel eigen3-devel nlohmann_json-devel zlib-devel)
+    wanted=(gcc-c++ cmake make qt6-base-common-devel qt6-widgets-devel qt6-opengl-devel qt6-openglwidgets-devel qt6-concurrent-devel Mesa-libGL-devel libglvnd-devel eigen3-devel nlohmann_json-devel zlib-devel liblz4-devel libzstd-devel)
     say "installing: ${wanted[*]}"
     as_root zypper --non-interactive install --no-recommends "${wanted[@]}" >>"$LOG" 2>&1
   else
     say "this system's way to install packages is not known"
+    return 1
+  fi || return 1
+  optional_packages || true
+}
+
+# Good to have, not needed: LASzip, for LAZ files. Without it they are refused with a reason, and all else works.
+# Tried once, and only where it can be: without administrator rights (or without a terminal to ask in) nothing is
+# noted, so that a later start by someone who has them still gets the offer.
+optional_packages() {
+  [ ! -e "$STORE/.optional" ] || return 1
+  may_be_root || return 1
+  : >"$STORE/.optional"
+  if have apt-get; then
+    apt-cache show liblaszip-dev >/dev/null 2>&1 || return 1
+    say "installing, for LAZ files: liblaszip-dev"
+    as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends liblaszip-dev >>"$LOG" 2>&1
+  elif have dnf; then
+    say "installing, for LAZ files: laszip-devel"
+    as_root dnf install -y laszip-devel >>"$LOG" 2>&1
+  elif have pacman; then
+    say "installing, for LAZ files: laszip"
+    as_root pacman -S --needed --noconfirm laszip >>"$LOG" 2>&1
+  elif have zypper; then
+    say "installing, for LAZ files: laszip-devel"
+    as_root zypper --non-interactive install --no-recommends laszip-devel >>"$LOG" 2>&1
+  else
     return 1
   fi
 }
@@ -151,8 +177,8 @@ private_tools() {
     *) say "there are no ready-made tools for this kind of processor ($machine)"; return 1 ;;
   esac
   mkdir -p "$TOOLS"
-  free="$(df -Pk "$TOOLS" | awk 'NR == 2 {print int($4 / 1024)}')"
-  [ "$free" -ge 3000 ] || { say "compilers and Qt need 3000 MB in $TOOLS, but only $free MB are free"; return 1; }
+  free="$(df -Pk "$TOOLS" 2>/dev/null | awk 'NR == 2 {print int($4 / 1024)}')"  # nothing where it cannot be told
+  [ -z "$free" ] || [ "$free" -ge 3000 ] || { say "compilers and Qt need 3000 MB in $TOOLS, but only $free MB are free"; return 1; }
   say "downloading compilers and Qt into $TOOLS (about 2 GB on disk; the system is not changed) ..."
   rm -rf "${TOOLS:?}/env" "${TOOLS:?}/root" "${TOOLS:?}/.ready"
   fetch "https://github.com/mamba-org/micromamba-releases/releases/download/$MAMBA_VERSION/micromamba-$part" "$TOOLS/micromamba.part" || return 1
@@ -176,6 +202,8 @@ make_ready() {
   if [ -x "$PROGRAM" ]; then say "something changed, making it ready again ..."; else say "first run ..."; fi
   if [ "$MODE" != private ]; then
     if configure system || { from_system && configure system; }; then
+      # Everything needed was there already, but not what reads LAZ files: that is asked for once.
+      if grep -q "LASzip not found$\|LASzip not found," "$BUILD/configure.log" 2>/dev/null && optional_packages; then configure system || true; fi
       build system && return 0
       [ "$MODE" = system ] || say "that did not work with what this system has"
     fi
@@ -185,7 +213,13 @@ make_ready() {
   stop "it could not be made ready; everything that was said is in $LOG"
 }
 
-if due; then make_ready; fi
+if due; then
+  make_ready
+elif [ ! -e "$STORE/.optional" ] && [ "$(cat "$BUILD/.way" 2>/dev/null)" = system ] && grep -q "LASzip not found" "$BUILD/configure.log" 2>/dev/null; then
+  # Built already, but without what reads LAZ files: offered once, to whoever can install it.
+  : >>"$LOG"
+  if optional_packages; then configure system && build system || true; fi
+fi
 
 # With Wayland, Qt's plugin for it may be missing; X11 programs always run there.
 if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -n "${DISPLAY:-}" ] && [ -z "${QT_QPA_PLATFORM:-}" ]; then export QT_QPA_PLATFORM=xcb; fi

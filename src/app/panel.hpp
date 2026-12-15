@@ -9,6 +9,7 @@
 #include <QFormLayout>
 #include <QIcon>
 #include <QLabel>
+#include <QListWidget>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScrollArea>
@@ -45,6 +46,9 @@ protected:
     QLabel* field(QFormLayout* form, const char* text, QWidget* widget, const char* tip = nullptr);
     QCheckBox* check(QFormLayout* form, const char* text, bool on, const char* tip = nullptr);
     QLabel* text(const char* key, const char* tip = nullptr);
+    // Under the read-out of the ruler: every measurement to choose from (the first row: all of them), and a button
+    // that removes the chosen one (measure_panel.MeasureOverlay: a tab a measurement, Σ, closing one).
+    void add_measurements(QFormLayout* form, QListWidget*& list, QPushButton*& remove);
     // `fill`: voxels can be added; `outside`: there is a button that deletes all but the box.
     void add_box_section(GuideControls& c, bool fill, bool outside);
     void add_slice_sections(GuideControls& c);
@@ -53,14 +57,21 @@ protected:
     std::vector<Text> texts_;
 };
 
-// Name and colour of a class, asked for in two dialogs; unattended, what it has already.
+// A class as the class dialog gives it (label_tools.ask_class): its number (only a new one can choose it), name,
+// colour, what it means in maps, whether it wins any voxel it touches and whether it changes shape as it moves.
+// Unattended: what it has already, or the defaults of a new class.
 struct ClassAnswer {
+    std::uint16_t number = 1;
     QString name;
     QColor colour;
+    labels::Role role = labels::Role::Obstacle;
+    bool wins = false, soft = false;
 };
 std::optional<ClassAnswer> ask_class(QWidget* parent, const Translator& tr, const labels::ClassList& classes, std::uint16_t number, bool fresh, bool unattended);
-void apply_class(labels::ClassList& classes, std::uint16_t number, const ClassAnswer& answer);
+void apply_class(labels::ClassList& classes, const ClassAnswer& answer);
 QIcon swatch(const std::array<int, 3>& rgb);
+// A push button in any colour (a class colour, say) instead of a role colour (widgets.tint).
+void tint(QPushButton* button, const std::array<int, 3>& rgb);
 // The heights between which a scene is looked at from above, and what cells without anything in them are.
 struct Band {
     double low, high;
@@ -84,8 +95,10 @@ public:
     QCheckBox *shading, *show_boxes;
     // labels
     QTreeWidget* classes;
-    QPushButton *class_add, *class_edit, *class_remove, *apply, *clear, *select_class, *load_labels, *export_labels;
+    QPushButton *class_add, *class_edit, *class_remove, *apply, *clear, *solo, *select_class, *load_labels, *labels_only, *export_labels;
     QComboBox *rule, *rule_class;
+    QComboBox* presets;  // class lists: a preset, or one from a file
+    QPushButton* classes_save;
     QProgressBar* progress;
     // smart pick
     QComboBox* smart;
@@ -93,7 +106,7 @@ public:
     QCheckBox *stop_bends, *at_once;
     // boxes, by far the most used part after the classes
     QPushButton *boxes_class, *boxes_selection, *boxes_all, *refit, *delete_box, *select_in_box, *track, *track_back, *track_again,
-        *select_strays, *select_left, *take_left;
+        *select_strays, *select_left, *take_left, *boxes_export;
     QCheckBox* robust;
     QTreeWidget* boxes;
     std::array<QDoubleSpinBox*, 7> box_fields;
@@ -109,6 +122,10 @@ public:
     QSpinBox* island_size;
     QDoubleSpinBox* fill_radius;
     // from frame to frame
+    QListWidget* frame_list;  // any frames to show: Ctrl and Shift choose several, a double click shows one
+    QPushButton *frames_back, *frames_show, *frames_forward, *choose_poses, *no_poses;
+    QLabel* pose_source;
+    QComboBox* paint_frame;  // all frames shown (no data), or one frame (its index)
     QDoubleSpinBox* frame_radius;
     QPushButton *propagate, *conflicts;
     // editing points
@@ -120,10 +137,15 @@ public:
     QPushButton *ground_select, *ground_others;
     // ruler
     QLabel* measured;
+    QListWidget* measurements;
+    QPushButton* ruler_remove;
+    QLabel* legend;
     QPushButton* ruler_clear;
 
 private:
     void show_parts();
+    void write_legend();
+    const Translator* tr_ = nullptr;
     std::vector<QWidget*> sequence_only_, labeling_only_, editing_only_;
     bool sequence_ = false, labeling_ = true;
 };

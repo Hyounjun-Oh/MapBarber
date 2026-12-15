@@ -20,7 +20,11 @@
   "show_range_hint": "Automatic labeling follows objects through the frames shown: widen the range on the timeline first.",
   "class_new_name": "new class",
   "apply_to_points": "Give the changes back to the points",
-  "status_applied": "{n} points relabeled, {d} deleted  ·  {v} voxels hold no point"
+  "status_applied": "{n} points relabeled, {d} deleted  ·  {v} voxels hold no point",
+  "ruler_remove": "Remove this measurement",
+  "recover_map_title": "Recover the map",
+  "recover_map_text": "Changes to this map were not saved when MapBarber last closed. Bring them back?",
+  "status_map_autosaved": "A safety copy of the unsaved map was written"
  },
  "ko": {
   "shading": "깊이 음영",
@@ -43,7 +47,11 @@
   "show_range_hint": "자동 라벨링은 화면에 있는 프레임에서만 물체를 따라갑니다. 먼저 타임라인 구간을 넓히세요.",
   "class_new_name": "새 클래스",
   "apply_to_points": "바꾼 내용을 원래 점에 적용",
-  "status_applied": "점 {n}개의 라벨을 바꾸고 {d}개를 지웠습니다  ·  점이 없는 복셀 {v}개"
+  "status_applied": "점 {n}개의 라벨을 바꾸고 {d}개를 지웠습니다  ·  점이 없는 복셀 {v}개",
+  "ruler_remove": "이 측정 지우기",
+  "recover_map_title": "맵 복구",
+  "recover_map_text": "지난번 MapBarber를 닫을 때 이 맵의 변경 내용이 저장되지 않았습니다. 되살릴까요?",
+  "status_map_autosaved": "저장하지 않은 맵의 복구 사본을 만들었습니다"
  },
  "ja": {
   "shading": "奥行きの陰影",
@@ -66,7 +74,11 @@
   "show_range_hint": "自動ラベリングは表示中のフレームだけを追跡します。先にタイムラインの範囲を広げてください。",
   "class_new_name": "新しいクラス",
   "apply_to_points": "変更を元の点に反映",
-  "status_applied": "{n} 点のラベルを変更し、{d} 点を削除しました  ·  点のないボクセル {v} 個"
+  "status_applied": "{n} 点のラベルを変更し、{d} 点を削除しました  ·  点のないボクセル {v} 個",
+  "ruler_remove": "この測定を削除",
+  "recover_map_title": "マップの復元",
+  "recover_map_text": "前回 MapBarber を閉じたとき、このマップの変更は保存されませんでした。復元しますか?",
+  "status_map_autosaved": "未保存のマップの復元用コピーを書き出しました"
  },
  "zh": {
   "shading": "深度阴影",
@@ -89,7 +101,11 @@
   "show_range_hint": "自动标注只在显示的帧中跟踪物体。请先在时间轴上扩大范围。",
   "class_new_name": "新类别",
   "apply_to_points": "将更改应用到原始点",
-  "status_applied": "已更改 {n} 个点的标签，删除 {d} 个点  ·  {v} 个体素中没有点"
+  "status_applied": "已更改 {n} 个点的标签，删除 {d} 个点  ·  {v} 个体素中没有点",
+  "ruler_remove": "删除此测量",
+  "recover_map_title": "恢复地图",
+  "recover_map_text": "上次关闭 MapBarber 时，此地图的更改未保存。要恢复吗？",
+  "status_map_autosaved": "已写入未保存地图的恢复副本"
  },
  "de": {
   "shading": "Tiefenschattierung",
@@ -112,7 +128,11 @@
   "show_range_hint": "Das automatische Labeln verfolgt Objekte nur durch die gezeigten Frames: zuerst den Bereich auf der Zeitleiste vergrößern.",
   "class_new_name": "neue Klasse",
   "apply_to_points": "Änderungen auf die Punkte übertragen",
-  "status_applied": "{n} Punkte neu beschriftet, {d} gelöscht  ·  {v} Voxel ohne Punkt"
+  "status_applied": "{n} Punkte neu beschriftet, {d} gelöscht  ·  {v} Voxel ohne Punkt",
+  "ruler_remove": "Diese Messung entfernen",
+  "recover_map_title": "Karte wiederherstellen",
+  "recover_map_text": "Änderungen an dieser Karte wurden beim letzten Schließen von MapBarber nicht gespeichert. Wiederherstellen?",
+  "status_map_autosaved": "Eine Sicherheitskopie der ungespeicherten Karte wurde geschrieben"
  },
  "es": {
   "shading": "Sombreado de profundidad",
@@ -135,6 +155,10 @@
   "show_range_hint": "El etiquetado automático sigue los objetos solo por los fotogramas mostrados: amplía antes el intervalo en la línea de tiempo.",
   "class_new_name": "clase nueva",
   "apply_to_points": "Aplicar los cambios a los puntos",
-  "status_applied": "{n} puntos reetiquetados, {d} eliminados  ·  {v} vóxeles sin puntos"
+  "status_applied": "{n} puntos reetiquetados, {d} eliminados  ·  {v} vóxeles sin puntos",
+  "ruler_remove": "Quitar esta medición",
+  "recover_map_title": "Recuperar el mapa",
+  "recover_map_text": "Los cambios de este mapa no se guardaron la última vez que se cerró MapBarber. ¿Recuperarlos?",
+  "status_map_autosaved": "Se escribió una copia de seguridad del mapa sin guardar"
  }
 }

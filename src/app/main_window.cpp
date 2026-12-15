@@ -4,6 +4,14 @@
 #include <QApplication>
 #include <QCloseEvent>
 #include <QDialog>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QVBoxLayout>
+#include <QPushButton>
+#include <QAbstractSpinBox>
+#include <QKeyEvent>
+#include <QFile>
+#include <QDateTime>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QDragEnterEvent>
@@ -25,6 +33,7 @@
 #include <QToolButton>
 #include <QtConcurrentRun>
 #include <atomic>
+#include <map>
 #include <fstream>
 #include <unistd.h>
 
@@ -69,6 +78,8 @@ void bring_letters() {
         if (QFontDatabase::families(system).isEmpty()) QFontDatabase::addApplicationFont(QString(":/fonts/%1.otf").arg(name));
 }
 
+}  // namespace
+
 void use_qt_for_pictures() {
     maps::set_picture_functions(
         [](const std::filesystem::path& path) {
@@ -85,6 +96,8 @@ void use_qt_for_pictures() {
             if (!view.save(QString::fromStdString(path.string()), format.c_str())) throw std::runtime_error("cannot write image: " + path.string());
         });
 }
+
+namespace {
 }  // namespace
 
 double resident_megabytes() {
@@ -102,10 +115,9 @@ MainWindow::MainWindow(const QString& language)
     setWindowIcon(QIcon(":/icon.png"));
     pages_ = new QStackedWidget(this);
     setCentralWidget(pages_);
-    welcome_ = new QLabel(this);
-    welcome_->setAlignment(Qt::AlignCenter);
-    welcome_->setTextFormat(Qt::RichText);
+    welcome_ = new QWidget(this);
     pages_->addWidget(welcome_);
+    qApp->installEventFilter(this);
     tabs_ = new QTabWidget(this);
     tabs_->setTabsClosable(true), tabs_->setMovable(true), tabs_->setDocumentMode(true), tabs_->setFocusPolicy(Qt::NoFocus);
     tabs_->tabBar()->setFocusPolicy(Qt::NoFocus), tabs_->setTabBarAutoHide(false);
@@ -145,6 +157,8 @@ Host MainWindow::host() {
     out.say = [this](const QString& text, int milliseconds) { say(text, milliseconds); };
     out.busy = [this](const QString& title, const std::function<void(const Host::Report&)>& work, const char* failure) { return busy(title, work, failure); };
     out.is_busy = [this] { return busy_ > 0; };
+    out.busy_cancellable = [this](const QString& title, const std::function<void(const Host::Report&)>& work, const char* failure) { return busy(title, work, failure, true); };
+    out.stopped = [this] { return stopped_.load(); };
     out.changed = [this] { show_current(); };
     out.drew = [this] { show_status(); };
     out.ask = [this](const char* title, const QString& text) { return ask(title, text); };
@@ -159,6 +173,9 @@ Host MainWindow::host() {
         add_tab(page), page->show_map(std::move(map)), filled();
     };
     out.bring_up = [this](Page* page) { bring_up(page); };
+    out.backup = [this](const QString& path) { return backup(path); };
+    out.directory = [this] { return directory(); };
+    out.remember = [this](const QString& path) { if (!unattended_) QSettings("mapbarber", "mapbarber-cpp").setValue("directory", QFileInfo(path).absolutePath()); };
     return out;
 }
 
@@ -239,8 +256,7 @@ void MainWindow::set_texts() {
     QFont font = QApplication::font();
     font.setFamilies(plain + QStringList{code == "ja" ? "Noto Sans CJK JP" : code == "zh" ? "Noto Sans CJK SC" : "Noto Sans CJK KR"});
     QApplication::setFont(font);
-    welcome_->setText("<p><img src=':/icon.png' width='120'></p><p style='font-size:26px; font-weight:600;'>MapBarber C++</p><p style='color:gray;'>" +
-                      tr_("welcome_cpp").toHtmlEscaped() + "</p><p style='color:gray;'>Ctrl+O · Ctrl+Shift+O</p>");
+    build_welcome();
     memory_->setToolTip(tr_("status_memory_tip"));
     build_actions();
     for (auto* one : pages()) one->set_texts();
@@ -275,39 +291,20 @@ void MainWindow::build_actions() {  // for the page on top: what it cannot do is
     };
 
     auto* file = menu("menu_file");
-    auto* open_file = add(file, tr_("open"), {QKeySequence::Open}, [this] {
-        for (const auto& path : QFileDialog::getOpenFileNames(this, tr_("open"), {}, "(*.pcd *.ply *.xyz *.txt *.csv *.bin *.npy *.bt *.ot *.npz *.yaml *.yml *.pgm *.png);;(*)")) open(path);
-    });
+    add(file, tr_("new_voxel"), {QKeySequence::New}, [this] { ask_new_voxels(); });
+    add(file, tr_("new_grid"), {QKeySequence("Ctrl+Shift+N")}, [this] { ask_new_grid(); });
+    auto* open_file = add(file, tr_("open"), {QKeySequence::Open}, [this] { open_dialog(); });
     open_file->setIcon(icon("open"));
-    auto* open_frames = add(file, tr_("open_frames"), {QKeySequence("Ctrl+Shift+O")}, [this] {
-        const QString path = QFileDialog::getExistingDirectory(this, tr_("open_frames"));
-        if (!path.isEmpty()) open(path);
-    });
+    auto* open_frames = add(file, tr_("open_frames"), {QKeySequence("Ctrl+Shift+O")}, [this] { open_frames_dialog(); });
     open_frames->setIcon(icon("frames"));
-    add(file, tr_("new_voxel"), {}, [this] {
-        bool chosen = false;
-        const double size = QInputDialog::getDouble(this, tr_("new_voxel").remove("…"), tr_("voxel_size_new"), 0.05, 1e-4, 1e3, 4, &chosen);
-        if (chosen) new_voxels(size);
-    });
-    add(file, tr_("new_grid"), {}, [this] {
-        QDialog dialog(this);
-        dialog.setWindowTitle(tr_("new_grid").remove("…"));
-        auto* form = new QFormLayout(&dialog);
-        auto *wide = whole(&dialog, 1, 20'000, 200), *high = whole(&dialog, 1, 20'000, 200);
-        auto* size = spin(&dialog, 1e-4, 100, 0.05, 0.01, 4);
-        form->addRow(tr_("grid_width"), wide), form->addRow(tr_("grid_height"), high), form->addRow(tr_("resolution_label"), size);
-        auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
-        form->addRow(buttons);
-        connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-        connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-        if (dialog.exec() == QDialog::Accepted) new_grid(static_cast<std::size_t>(wide->value()), static_cast<std::size_t>(high->value()), size->value());
-    });
     file->addSeparator();
-    save_ = add(file, tr_("save"), {QKeySequence::Save, QKeySequence("Ctrl+Alt+S")}, [this] { save(); });
+    save_ = add(file, tr_("save"), {QKeySequence::Save}, [this] { save(); });
     save_->setIcon(icon("save")), save_->setToolTip(tr_("save") + " (Ctrl+S)" + (now && now->kind() == std::string_view("kind_cloud") ? "\n" + tr_("save_tip") : QString()));
     if (now && now->can_save_as()) add(file, tr_("save_as"), {QKeySequence("Ctrl+Shift+S")}, here([](Page& on) { on.save_as(); }));
     more(file, Extra::Menu::File);
     file->addSeparator();
+    auto* backups = add(file, tr_("backup"), {}, [this](bool on) { keep_backups(on); });
+    backups->setCheckable(true), backups->setChecked(keeps_backups());
     if (now) {
         add(file, tr_("screenshot"), {}, here([this](Page& on) {
                 const QString path = QFileDialog::getSaveFileName(this, tr_("screenshot"), "mapbarber.png", "PNG (*.png)");
@@ -372,7 +369,8 @@ void MainWindow::build_actions() {  // for the page on top: what it cannot do is
         connect(action, &QAction::triggered, this, [this, wanted = code] { set_language(wanted); }, Qt::QueuedConnection);
     }
     auto* help = menu("menu_help");
-    add(help, tr_("controls"), {QKeySequence("F1")}, [this] { QMessageBox::information(this, tr_("controls"), tr_(page() ? page()->controls() : "controls_cloud")); });
+    add(help, tr_("controls"), {QKeySequence("F1")}, [this] { QMessageBox::information(this, tr_("controls"), tr_(page() ? page()->controls() : "controls_general")); });
+    add(help, tr_("about"), {}, [this] { QMessageBox::about(this, "MapBarber", tr_("about_text", {{"version", QString(MAPBARBER_VERSION) + " (C++)"}})); });
 
     if (!now) return;
     for (auto* action : {open_file, open_frames, save_, undo_, redo_}) {
@@ -388,6 +386,153 @@ void MainWindow::build_actions() {  // for the page on top: what it cannot do is
     }
     if (label_mode_) toolbar_->addSeparator(), toolbar_->addAction(label_mode_);
     if (const auto widgets = now->tool_widgets(); !widgets.empty()) toolbar_->addSeparator(), toolbar_->addActions(QList<QAction*>(widgets.begin(), widgets.end()));
+    toolbar_->addSeparator();  // the views, at hand (app.py: view_actions on the toolbar)
+    for (auto* action : view->actions()) {
+        if (action->isSeparator()) break;  // the views come first in the menu
+        toolbar_->addAction(action);
+    }
+}
+
+// ---- the page before anything is open (app._build_welcome): what each kind of map is, and how to open or start one
+
+void MainWindow::build_welcome() {
+    qDeleteAll(welcome_->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly));
+    delete welcome_->layout();
+    auto* layout = new QVBoxLayout(welcome_);
+    layout->addStretch(1);
+    auto* logo = new QLabel(welcome_);
+    logo->setPixmap(QIcon(":/icon.png").pixmap(128, 128)), logo->setAlignment(Qt::AlignCenter);
+    layout->addWidget(logo);
+    auto* title = new QLabel("MapBarber", welcome_);
+    title->setAlignment(Qt::AlignCenter), title->setStyleSheet("font-size: 34px; font-weight: 600;");
+    layout->addWidget(title);
+    auto* subtitle = new QLabel(tr_("welcome_text"), welcome_);
+    subtitle->setAlignment(Qt::AlignCenter), subtitle->setWordWrap(true), subtitle->setStyleSheet("color: gray; font-size: 14px;");
+    layout->addWidget(subtitle);
+    auto* row = new QHBoxLayout();
+    row->addStretch(1);
+    struct Card {
+        const char *kind, *accent;
+        std::vector<std::pair<const char*, std::function<void()>>> buttons;
+    };
+    const std::vector<Card> cards = {
+        {"voxel", "#f2a516", {{"open_voxel", [this] { open_dialog("voxel"); }}, {"new_voxel", [this] { ask_new_voxels(); }}}},
+        {"cloud", "#2db8a6", {{"open_cloud", [this] { open_dialog("cloud"); }}, {"open_frames", [this] { open_frames_dialog(); }}}},
+        {"grid", "#4c8dff", {{"open_grid", [this] { open_dialog("grid"); }}, {"new_grid", [this] { ask_new_grid(); }}}}};
+    for (const auto& card : cards) {
+        auto* frame = new QFrame(welcome_);
+        frame->setObjectName("card"), frame->setFixedWidth(270);
+        frame->setStyleSheet(QString("QFrame#card { border: 1px solid rgba(128, 128, 128, 0.35); border-top: 4px solid %1; border-radius: 8px; "
+                                     "background-color: rgba(128, 128, 128, 0.07); }").arg(card.accent));
+        auto* column = new QVBoxLayout(frame);
+        column->setSpacing(8);
+        auto* head = new QHBoxLayout();
+        auto* badge = new QLabel(frame);
+        badge->setPixmap(icon((std::string("kind_") + card.kind).c_str()).pixmap(28, 28));
+        head->addWidget(badge);
+        auto* name = new QLabel(tr_((std::string("kind_") + card.kind).c_str()), frame);
+        name->setStyleSheet("font-size: 16px; font-weight: 700;");
+        head->addWidget(name, 1);
+        column->addLayout(head);
+        auto* text = new QLabel(tr_((std::string("welcome_") + card.kind).c_str()), frame);
+        text->setWordWrap(true), text->setStyleSheet("color: gray;"), text->setAlignment(Qt::AlignLeft | Qt::AlignTop), text->setMinimumHeight(70);
+        column->addWidget(text);
+        for (const auto& [label, run] : card.buttons) {
+            auto* button = new QPushButton(tr_(label), frame);
+            button->setObjectName(label), button->setMinimumHeight(34);
+            connect(button, &QPushButton::clicked, this, run);
+            column->addWidget(button);
+        }
+        row->addWidget(frame);
+    }
+    row->addStretch(1);
+    layout->addSpacing(18);
+    layout->addLayout(row);
+    auto* other = new QPushButton(tr_("open"), welcome_);
+    other->setFlat(true), other->setToolTip(tr_("welcome_any_tip"));
+    connect(other, &QPushButton::clicked, this, [this] { open_dialog(); });
+    layout->addWidget(other, 0, Qt::AlignCenter);
+    layout->addStretch(2);
+}
+
+// ---- files: where dialogs start, what is listed, and copies of what is written over
+
+QString MainWindow::directory() const {
+    if (const Page* now = page(); now && !now->path().isEmpty()) return QFileInfo(now->path().section("::", 0, 0)).absolutePath();
+    const QString kept = QSettings("mapbarber", "mapbarber-cpp").value("directory").toString();
+    return kept.isEmpty() ? QDir::currentPath() : kept;
+}
+
+void MainWindow::open_dialog(const char* kind) {
+    static const std::map<std::string, const char*> patterns = {{"voxel", "*.bt *.ot *.npz"},
+                                                                {"cloud", "*.pcd *.ply *.las *.laz *.bin *.xyz *.txt *.csv *.npy *.npz"},
+                                                                {"grid", "*.yaml *.yml *.pgm *.png *.bmp"}};
+    const QString listed = kind ? QString("%1 (%2)").arg(tr_((std::string("kind_") + kind).c_str()), patterns.at(kind))
+                                : tr_("filter_maps") + " (*.bt *.ot *.pcd *.ply *.xyz *.txt *.csv *.npy *.npz *.yaml *.yml *.pgm *.png *.bmp *.bin *.las *.laz)";
+    for (const auto& path : QFileDialog::getOpenFileNames(this, tr_("open"), directory(), listed + ";;" + tr_("filter_all") + " (*)")) open(path);
+}
+
+void MainWindow::open_frames_dialog() {
+    const QString path = QFileDialog::getExistingDirectory(this, tr_("open_frames"), directory());
+    if (!path.isEmpty()) open(path);
+}
+
+void MainWindow::ask_new_voxels() {
+    bool chosen = false;
+    const double size = QInputDialog::getDouble(this, tr_("new_voxel").remove("…"), tr_("voxel_size_new"), 0.05, 1e-4, 1e3, 4, &chosen);
+    if (chosen) new_voxels(size);
+}
+
+void MainWindow::ask_new_grid() {
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr_("new_grid").remove("…"));
+    auto* form = new QFormLayout(&dialog);
+    auto *wide = whole(&dialog, 1, 20'000, 200), *high = whole(&dialog, 1, 20'000, 200);
+    auto* size = spin(&dialog, 1e-4, 100, 0.05, 0.01, 4);
+    form->addRow(tr_("grid_width"), wide), form->addRow(tr_("grid_height"), high), form->addRow(tr_("resolution_label"), size);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    form->addRow(buttons);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    if (dialog.exec() == QDialog::Accepted) new_grid(static_cast<std::size_t>(wide->value()), static_cast<std::size_t>(high->value()), size->value());
+}
+
+bool MainWindow::keeps_backups() const {
+    return unattended_ ? memory_only_backups_ : QSettings("mapbarber", "mapbarber-cpp").value("backup", "true").toString() == "true";
+}
+
+void MainWindow::keep_backups(bool on) {
+    memory_only_backups_ = on;
+    if (!unattended_) QSettings("mapbarber", "mapbarber-cpp").setValue("backup", on ? "true" : "false");
+}
+
+QString MainWindow::backup(const QString& path) {  // app.write: file.bak_YYYYMMDD_HHMMSS beside the file
+    if (!keeps_backups() || !QFileInfo(path).isFile()) return {};
+    const QString copy = path + ".bak_" + QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss");
+    QFile::remove(copy);  // of this very second
+    if (!QFile::copy(path, copy)) throw std::runtime_error("cannot write the backup " + copy.toStdString());
+    return tr_("status_backup", {{"name", QFileInfo(copy).fileName()}});
+}
+
+// Ctrl+Z and Ctrl+Y belong to the document also while a number field has the keyboard (widgets.UndoGuard): the field
+// would keep them for the text typed into it, and after clicking one, undo would seem dead.
+bool MainWindow::eventFilter(QObject* target, QEvent* event) {
+    if (event->type() != QEvent::KeyPress && event->type() != QEvent::ShortcutOverride) return QMainWindow::eventFilter(target, event);
+    QWidget* focus = QApplication::focusWidget();
+    auto* field = qobject_cast<QAbstractSpinBox*>(focus);
+    if (!field && focus) field = qobject_cast<QAbstractSpinBox*>(focus->parentWidget());
+    if (!field || field->window() != this) return QMainWindow::eventFilter(target, event);
+    auto* key = static_cast<QKeyEvent*>(event);
+    const bool undo = key->matches(QKeySequence::Undo), redo = key->matches(QKeySequence::Redo) || (key->modifiers() == Qt::ControlModifier && key->key() == Qt::Key_Y);
+    Page* now = page();
+    if ((!undo && !redo) || !now || busy_) return QMainWindow::eventFilter(target, event);
+    if (event->type() == QEvent::KeyPress) {
+        if (undo && now->can_undo()) now->undo();
+        if (redo && now->can_redo()) now->redo();
+        show_current();
+    }
+    event->accept();
+    return event->type() == QEvent::KeyPress;
 }
 
 // ---- dialogs and waiting
@@ -414,13 +559,15 @@ bool MainWindow::may_discard(Page* page) {
     return true;
 }
 
-bool MainWindow::busy(const QString& title, const std::function<void(const Host::Report&)>& work, const char* failure) {
+bool MainWindow::busy(const QString& title, const std::function<void(const Host::Report&)>& work, const char* failure, bool cancellable) {
     QString error;
     std::atomic<std::size_t> done{0}, total{0};
     QFutureWatcher<void> watcher;
     QEventLoop loop;
     connect(&watcher, &QFutureWatcher<void>::finished, &loop, &QEventLoop::quit);
-    QProgressDialog dialog(title + " …", {}, 0, 0, this);
+    QProgressDialog dialog(title + " …", cancellable ? tr_("cancel") : QString(), 0, 0, this);
+    stopped_ = false;
+    if (cancellable) connect(&dialog, &QProgressDialog::canceled, this, [this] { stopped_ = true; });
     dialog.setWindowModality(Qt::WindowModal);
     dialog.setMinimumDuration(300);
     dialog.setValue(0);
@@ -436,7 +583,7 @@ bool MainWindow::busy(const QString& title, const std::function<void(const Host:
             error = QString::fromUtf8(problem.what());
         }
     }));
-    if (!watcher.isFinished()) loop.exec(QEventLoop::ExcludeUserInputEvents);
+    if (!watcher.isFinished()) loop.exec(cancellable ? QEventLoop::AllEvents : QEventLoop::ExcludeUserInputEvents);  // the dialog is modal
     watcher.waitForFinished();
     --busy_;
     for (auto* one : pages()) one->hold(busy_ > 0);
@@ -460,16 +607,21 @@ bool MainWindow::open(const QString& given) {
     } catch (const std::exception& problem) {
         return fail("open_failed", problem.what()), false;
     }
-    if (kind == Opens::Cloud) return open_cloud(given);
+    const auto opened = [&](const char* what) {  // app.open: where dialogs start next time, and what was opened
+        host().remember(given.section("::", 0, 0));
+        say(tr_("status_opened", {{"path", given}, {"kind", tr_(what)}}), 8000);
+        return true;
+    };
+    if (kind == Opens::Cloud) return open_cloud(given) && opened("kind_cloud");
     const QString name = QFileInfo(given).fileName();
     if (kind == Opens::Voxels) {
         std::unique_ptr<session::VoxelEditor> map;
-        if (!busy(name, [&](const Host::Report&) { map = session::VoxelEditor::open(path); })) return false;
-        return host().show_voxels(std::move(map), nullptr), true;
+        if (!busy(tr_("loading_read", {{"name", name}}), [&](const Host::Report&) { map = session::VoxelEditor::open(path); })) return false;
+        return host().show_voxels(std::move(map), nullptr), opened("kind_voxel");
     }
     std::unique_ptr<maps::GridMap> map;
-    if (!busy(name, [&](const Host::Report&) { map = maps::GridMap::load(path); })) return false;
-    return host().show_grid(std::move(map)), true;
+    if (!busy(tr_("loading_read", {{"name", name}}), [&](const Host::Report&) { map = maps::GridMap::load(path); })) return false;
+    return host().show_grid(std::move(map)), opened("kind_grid");
 }
 
 bool MainWindow::open_cloud(const QString& given) {
@@ -486,7 +638,7 @@ bool MainWindow::open_cloud(const QString& given) {
         return open_cloud(QString::fromStdString(datasets::join(path, part.toStdString())));
     }
     std::unique_ptr<session::Document> opened;
-    if (!busy(given, [&](const Host::Report&) { opened = session::Document::open(path); })) return false;
+    if (!busy(tr_("loading_read", {{"name", QFileInfo(given.section("::", 0, 0)).fileName()}}), [&](const Host::Report&) { opened = session::Document::open(path); })) return false;
     auto* page = new CloudPage(host(), tr_, tabs_);
     add_tab(page), page->show_document(std::move(opened)), filled();
     return true;

@@ -1,6 +1,8 @@
 #include "mapbarber/session/document.hpp"
 
 #include <algorithm>
+#include <cctype>
+#include <set>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -65,8 +67,28 @@ memory::Buffer<std::uint32_t> colours(const io::RecordTable& table) {
     return {};
 }
 
-void fill(Frame& frame, const io::RecordTable& table) {
-    const io::Field* intensity = table.synthetic ? nullptr : table.find("intensity");
+// What may colour points besides height, colours and labels: numeric fields of one value a point (cloud_editor).
+std::vector<std::string> fields_of(const io::RecordTable& table) {
+    static const std::set<std::string> skipped = {"x", "y", "z", "rgb", "rgba", "red", "green", "blue", "alpha", "r", "g", "b", "a", "label", "instance"};
+    std::vector<std::string> out;
+    if (table.synthetic) return out;
+    for (const auto& field : table.fields()) {
+        std::string lowered = field.name;
+        std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (field.count == 1 && !skipped.count(lowered)) out.push_back(field.name);
+    }
+    return out;
+}
+
+// The field that colours the points, else intensity, else nothing.
+const io::Field* colouring(const io::RecordTable& table, const std::string& field) {
+    if (table.synthetic) return nullptr;
+    if (const auto* chosen = table.find(field)) return chosen;
+    return table.find("intensity");
+}
+
+void fill(Frame& frame, const io::RecordTable& table, const std::string& field) {
+    const io::Field* intensity = colouring(table, field);
     const std::size_t n = table.size();
     for (std::size_t p = 0; p < n; ++p) {
         const Eigen::Vector3d first(table.coordinate(p, 0), table.coordinate(p, 1), table.coordinate(p, 2));
@@ -109,9 +131,11 @@ std::unique_ptr<Document> Document::open(const std::string& path) {
         out->frames_.resize(out->names_.size());
         const Frame& first = out->frame(0);
         out->intensity_ = first.scan.has_value();
+        if (first.scan) out->fields_ = {"intensity"};
         if (!first.scan) {
             const auto table = out->sequence_->load(0);
             out->intensity_ = !table.synthetic && table.has("intensity");
+            out->fields_ = fields_of(table);
         }
         out->rgb_ = !first.rgb.empty();
         return out;
@@ -121,7 +145,8 @@ std::unique_ptr<Document> Document::open(const std::string& path) {
         throw std::runtime_error(fs::path(path).filename().string() + ": a map, not a point cloud");
     const auto table = io::read_cloud(path);
     auto frame = std::make_unique<Frame>();
-    fill(*frame, table);
+    fill(*frame, table, out->coloured_);
+    out->fields_ = fields_of(table);
     // Labels and boxes kept beside the file come first (cloud_editor: _initial_labels), then its own fields.
     const auto beside = [&](const char* suffix) { return fs::path(path + suffix); };
     std::error_code ec;
@@ -206,7 +231,7 @@ Frame& Document::frame(std::size_t index) {
     if (sequence_->is_raw_scan(index) && !file.ends_with(".pcd.bin") && fs::file_size(sequence_->paths()[index]) % sizeof(io::KittiPoint) == 0)
         frame->scan = sequence_->scan(index);
     else
-        fill(*frame, sequence_->load(index));
+        fill(*frame, sequence_->load(index), coloured_);
     if (sequence_->has_labels(index)) {
         const auto read = sequence_->labels(index);
         wide_objects_ = wide_objects_ || wide(read);
@@ -245,6 +270,49 @@ std::pair<double, double> Document::range_of(const std::vector<std::size_t>& sho
 
 std::pair<double, double> Document::height_range(const std::vector<std::size_t>& shown) {
     return range_of(shown, [](const io::KittiPoint& p, const Eigen::Matrix4d& pose) { return pose(2, 0) * p.x + pose(2, 1) * p.y + pose(2, 2) * p.z + pose(2, 3); });
+}
+
+void Document::use_poses(const std::filesystem::path& path) {
+    if (!sequence_) throw std::logic_error("a single cloud has no frame poses");
+    sequence_->use_poses(path);
+    for (std::size_t index = 0; index < frames_.size(); ++index)
+        if (frames_[index]) frames_[index]->pose = pose(index);
+}
+
+void Document::drop_poses() {
+    if (!sequence_) return;
+    sequence_->drop_poses();
+    for (auto& frame : frames_)
+        if (frame) frame->pose = Eigen::Matrix4d::Identity();
+}
+
+std::size_t Document::estimate(std::size_t index) {
+    if (frames_.at(index)) return frames_[index]->size();
+    const fs::path& path = sequence_->paths()[index];
+    std::error_code ec;
+    if (sequence_->is_raw_scan(index)) {
+        const auto bytes = fs::file_size(path, ec);
+        if (!ec) return static_cast<std::size_t>(bytes) / (path.string().ends_with(".pcd.bin") ? 20 : 16);
+    }
+    return frame(index).size();
+}
+
+void Document::colour_by(const std::string& field) {
+    if (field == coloured_) return;
+    coloured_ = field;
+    for (std::size_t index = 0; index < frames_.size(); ++index) {
+        Frame* frame = frames_[index].get();
+        if (!frame || frame->scan) continue;  // a mapped scan has nothing but intensity
+        const io::RecordTable table = sequence_ ? sequence_->load(index) : records();
+        if (table.size() != frame->own.size()) throw std::runtime_error(names_[index] + " has changed on disk");
+        const io::Field* chosen = colouring(table, field);
+        const auto all = static_cast<std::ptrdiff_t>(table.size());
+#pragma omp parallel for schedule(static)
+        for (std::ptrdiff_t k = 0; k < all; ++k) {
+            const auto p = static_cast<std::size_t>(k);
+            frame->own[p].intensity = chosen ? static_cast<float>(table.get(p, *chosen)) : 0.0f;
+        }
+    }
 }
 
 std::pair<double, double> Document::intensity_range(const std::vector<std::size_t>& shown) {

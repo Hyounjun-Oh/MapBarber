@@ -470,10 +470,10 @@ GreyImage GridMap::image() const {
     return out;
 }
 
-void GridMap::save(const fs::path& path) {
+GreyImage GridMap::write_files(const fs::path& path) const {
     const fs::path image_path = described(path) ? fs::path(path).replace_extension(".pgm") : path;
     const fs::path text_path = described(path) ? path : fs::path(path).replace_extension(".yaml");
-    const auto picture = image();
+    auto picture = image();
     const bool pgm = lower(image_path.extension().string()) == ".pgm";
     if (!pgm && !write_picture_) throw std::runtime_error("cannot write image: " + image_path.string());
     // Both are written under other names first: a failed save leaves the pair as it was.
@@ -499,6 +499,28 @@ void GridMap::save(const fs::path& path) {
         fs::remove(image_part, ignored), fs::remove(text_part, ignored);
         throw;
     }
+    return picture;
+}
+
+void GridMap::write_copy(const fs::path& path) const { write_files(path); }
+
+void GridMap::take(const GridMap& other) {
+    if (depth_) throw std::logic_error("taking over a map is a step of its own");
+    const Step step(*this);
+    open_.bytes += cells_.bytes() + pixels_.bytes();
+    open_.whole = std::make_unique<Whole>(Whole{rows_, columns_, resolution_, origin_, true, std::move(cells_), std::move(pixels_), counts_});
+    const auto copy = [](const memory::Buffer<std::uint8_t>& from) {
+        auto out = memory::Buffer<std::uint8_t>::uninitialized(from.size(), memory::Category::Points);
+        std::copy(from.begin(), from.end(), out.begin());
+        return out;
+    };
+    cells_ = copy(other.cells_), pixels_ = other.pixels_.empty() ? memory::Buffer<std::uint8_t>() : copy(other.pixels_);
+    rows_ = other.rows_, columns_ = other.columns_, resolution_ = other.resolution_, origin_ = other.origin_;
+    count_all();
+}
+
+void GridMap::save(const fs::path& path) {
+    const auto picture = write_files(path);
     pixels_ = memory::Buffer<std::uint8_t>::uninitialized(cells_.size(), memory::Category::Points);
     for (std::size_t r = 0; r < rows_; ++r) std::copy_n(picture.pixels.data() + (rows_ - 1 - r) * columns_, columns_, pixels_.data() + r * columns_);
     path_ = path, saved_ = state_;

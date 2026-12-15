@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QInputDialog>
 #include <QRegularExpression>
 #include <QSignalBlocker>
@@ -20,6 +21,8 @@
 
 #include "mapbarber/datasets/open.hpp"
 #include "mapbarber/labels/boxes.hpp"
+#include "mapbarber/labels/box_io.hpp"
+#include "mapbarber/io/safe_write.hpp"
 #include "mapbarber/maps/grid_map.hpp"
 
 namespace mapbarber::app {
@@ -38,12 +41,24 @@ CloudPage::CloudPage(Host host, const Translator& tr, QWidget* parent) : Page(st
     viewport_ = new Viewport(this);
     timeline_ = new TimelineBar(this);
     column->addWidget(viewport_, 1), column->addWidget(timeline_);
-    active_ = new QLabel(viewport_);  // what a label would be now, always in sight
-    active_->setAttribute(Qt::WA_TransparentForMouseEvents);
-    active_->setStyleSheet("QLabel { background-color: rgba(21, 23, 30, 225); border: 1px solid #4cc26a; border-radius: 8px; color: #f2f4f8; padding: 5px 10px; }");
-    active_->move(12, 12);
+    bar_ = new QFrame(viewport_);  // what a label would be now, always in sight (timeline.LabelBar)
+    bar_->setObjectName("labelbar");
+    bar_->setStyleSheet("QFrame#labelbar { background-color: rgba(21, 23, 30, 225); border: 1px solid #4cc26a; border-radius: 8px; } QLabel { color: #f2f4f8; }");
+    {
+        auto* line = new QHBoxLayout(bar_);
+        line->setContentsMargins(8, 5, 6, 5), line->setSpacing(8);
+        line->addWidget(active_ = new QLabel(bar_));
+        line->addWidget(protect_ = new QPushButton(bar_));
+        protect_->setCheckable(true), protect_->setCursor(Qt::PointingHandCursor), protect_->setFocusPolicy(Qt::NoFocus);
+        connect(protect_, &QPushButton::clicked, this, [this](bool on) {  // label_tools._protect_from_bar
+            if (!editor_) return;
+            panel_->rule->setCurrentIndex(on ? 0 : 1);
+            say(tr_(on ? "rule_unlabeled" : "rule_all"), 4000);
+        });
+    }
+    bar_->move(12, 12);
     panel_ = new Panel(this);
-    ruler_ = std::make_unique<Ruler>(*viewport_, *panel_->measured, tr_);
+    ruler_ = std::make_unique<Ruler>(*viewport_, *panel_->measured, *panel_->measurements, *panel_->ruler_remove, tr_);
     auto* brush = new QWidget(this);  // in the toolbar, where it is at hand
     auto* row = new QHBoxLayout(brush);
     row->setContentsMargins(6, 0, 0, 0);
@@ -52,11 +67,20 @@ CloudPage::CloudPage(Host host, const Translator& tr, QWidget* parent) : Page(st
     radius_->setDecimals(3), radius_->setRange(0.001, 1000), radius_->setSingleStep(0.05), radius_->setValue(0.10), radius_->setToolTip("[  ]");
     row->addWidget(front_only_ = new QCheckBox(brush));
     front_only_->setChecked(true), front_only_->setFocusPolicy(Qt::NoFocus);
+    row->addWidget(tolerance_ = new QDoubleSpinBox(brush));  // how far behind the nearest point "front only" still takes
+    tolerance_->setDecimals(2), tolerance_->setRange(0, 1e5), tolerance_->setSingleStep(0.01), tolerance_->setValue(0.10), tolerance_->setSuffix(" m");
+    connect(front_only_, &QCheckBox::toggled, tolerance_, &QWidget::setEnabled);
+    brush_count_.setSingleShot(true), brush_count_.setInterval(90);
+    connect(&brush_count_, &QTimer::timeout, this, [this] {
+        if (!editor_ || !hover_) return;
+        const auto inside = session::count(editor_->within(*hover_, radius_->value()));
+        say(hover_text_ + "   ·   " + tr_.numbers("status_brush", {{"n", static_cast<double>(inside)}, {"d", (*hover_ - viewport_->camera().eye()).norm()}}), 0);
+    });
     brush_ = new QWidgetAction(this), brush_->setDefaultWidget(brush);
     connect(radius_, &QDoubleSpinBox::valueChanged, this, [this] { show_active(); });
     connect(&timeline_->slider(), &FrameRange::range_chosen, this, &CloudPage::show_range);
     connect(timeline_, &TimelineBar::stepped, this, &CloudPage::step);
-    connect(timeline_, &TimelineBar::anchor_changed, this, &CloudPage::place_axes);
+    connect(timeline_, &TimelineBar::anchor_changed, this, &CloudPage::anchor_changed);
     connect(viewport_, &Viewport::drew, this, [this] { host_.drew(); });
     connect(viewport_, &Viewport::failed, this, [this](const QString& why) { host_.fail("open_failed", why); }, Qt::QueuedConnection);
     connect(viewport_, &Viewport::clicked, this, &CloudPage::click);
@@ -72,13 +96,18 @@ CloudPage::CloudPage(Host host, const Translator& tr, QWidget* parent) : Page(st
     });
     connect(viewport_, &Viewport::rectangle, this, [this](const QPointF& a, const QPointF& b, bool take_back) {
         if (!editor_) return;
-        const auto found = editor_->in_rectangle(viewport_->camera(), viewport_->width(), viewport_->height(), {a.x(), a.y()}, {b.x(), b.y()}, front_only_->isChecked());
+        const auto found = editor_->in_rectangle(viewport_->camera(), viewport_->width(), viewport_->height(), {a.x(), a.y()}, {b.x(), b.y()}, front_only_->isChecked(), tolerance_->value());
         editor_->select(found, take_back ? Select::Remove : Select::Add), selection_chosen();
         say(tr_("status_rectangle", {{"n", number(session::count(found))}, {"t", number(editor_->selected())}})), sync();
     });
-    connect(viewport_, &Viewport::hovered, this, [this](bool over, const Eigen::Vector3d& world) {
-        if (!editor_ || viewport_->tool() != Tool::Measure || !over) return;
-        say(ruler_->hover(world, QApplication::keyboardModifiers()), 0);
+    connect(viewport_, &Viewport::hovered, this, [this](bool over, const Eigen::Vector3d& world) {  // cloud_editor._hover
+        const Tool tool = viewport_->tool();
+        if (!editor_ || !over || tool == Tool::View) return hover_.reset(), brush_count_.stop();
+        if (tool == Tool::Measure) return say(ruler_->hover(world, QApplication::keyboardModifiers()), 0);
+        hover_text_ = tr_.numbers("status_hover", {{"x", world.x()}, {"y", world.y()}, {"z", world.z()}});
+        say(hover_text_, 0);
+        if (tool == Tool::Smart) return hover_.reset(), brush_count_.stop();
+        hover_ = world, brush_count_.start();
     });
     guides_ = new Guides(*viewport_, *panel_, tr_, {[this] { return editor_ != nullptr; }, [this] { return viewport_->bounds(); },
                                                     [this](const session::Clip& clip) {
@@ -103,10 +132,13 @@ CloudPage::~CloudPage() { stroke_.reset(); }
 
 void CloudPage::set_texts() {
     radius_text_->setText(tr_("brush_radius"));
+    radius_->setToolTip(tr_("cloud_brush_tip") + "  [  ]");
     front_only_->setText(tr_("front_only")), front_only_->setToolTip(tr_("rectangle"));
+    tolerance_->setToolTip(tr_("depth_tolerance"));
+    panel_->objects->setToolTip(tr_("instance_list_tip"));
     panel_->set_texts(tr_), guides_->set_texts(), timeline_->set_texts(tr_), ruler_->draw();
     if (!document_) return;
-    fill_colours(), fill_classes(), fill_boxes(), show_active(), sync();
+    fill_colours(), fill_classes(), fill_boxes(), fill_paint_frames(), show_active(), sync();
     if (!document_->sequence() || editor_->shown().empty()) return;
     QStringList names;
     for (std::size_t i = 0; i < document_->size(); ++i) names << QString::fromStdString(document_->name(i));
@@ -115,6 +147,7 @@ void CloudPage::set_texts() {
 
 void CloudPage::show_document(std::unique_ptr<session::Document> opened) {
     document_ = std::move(opened);
+    accepted_losses_.clear();
     editor_ = std::make_unique<session::LabelEditor>(*document_);
     panel_->set_defaults(document_->sequence() != nullptr);
     editor_->labeling = document_->sequence() || document_->labeled(0);  // a bare cloud opens for editing its points
@@ -184,6 +217,28 @@ void CloudPage::connect_panel() {
     on(p.select_class, [this] { editor_->select(editor_->with_class(active_class_), Select::Replace, true), selection_chosen(); });
     on(p.load_labels, [this] { choose_labels(); });
     on(p.export_labels, [this] { choose_export(); });
+    on(p.solo, [this] { solo_class(); });
+    const auto chosen_frames = [this] {
+        std::vector<std::size_t> out;
+        for (const auto* item : panel_->frame_list->selectedItems()) out.push_back(static_cast<std::size_t>(panel_->frame_list->row(item)));
+        return out;
+    };
+    on(p.frames_show, [this, chosen_frames] { show_frames(chosen_frames()); });
+    on(p.frames_back, [this] { step(-1, false); });
+    on(p.frames_forward, [this] { step(1, false); });
+    connect(p.frame_list, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem* item) { if (editor_) show_frames({static_cast<std::size_t>(panel_->frame_list->row(item))}); });
+    on(p.choose_poses, [this] { choose_poses(); });
+    on(p.no_poses, [this] { no_poses(); });
+    connect(p.classes->header(), &QHeaderView::sectionClicked, this, [this](int column) { if (editor_) all_classes(column), sync(); });
+    connect(p.presets, &QComboBox::activated, this, [this](int index) { if (editor_) load_preset(index), sync(); });
+    on(p.classes_save, [this] { save_classes(); });
+    on(p.labels_only, [this] { save_labels_only(); });
+    on(p.boxes_export, [this] { export_boxes(); });
+    connect(p.paint_frame, &QComboBox::currentIndexChanged, this, [this] {
+        if (!editor_) return;
+        const QVariant chosen = panel_->paint_frame->currentData();
+        editor_->paint_frame = chosen.isValid() ? std::optional<std::size_t>(chosen.toULongLong()) : std::nullopt;
+    });
 
     on(p.boxes_class, [this] {
         session::Made made;
@@ -300,24 +355,11 @@ void CloudPage::connect_panel() {
     on(p.reject, [this] { editor_->reject(); });
 }
 
-QString CloudPage::recovery_folder() const {
-    if (!document_) return {};
-    const auto hash = QCryptographicHash::hash(QFileInfo(QString::fromStdString(document_->path())).absoluteFilePath().toUtf8(), QCryptographicHash::Sha1).toHex();
-    return QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/recovery/" + QString::fromLatin1(hash);
-}
+QString CloudPage::recovery_folder() const { return document_ ? recovery_folder_of(QString::fromStdString(document_->path())) : QString(); }
 
 void CloudPage::remove_recovery() { remove_copy(recovery_folder()); }
 
-void CloudPage::remove_copy(const QString& path) {
-    if (path.isEmpty()) return;
-    const QFileInfo folder(path);
-    static const QRegularExpression hash("^[0-9a-f]{40}$");
-    if (!folder.isAbsolute() || folder.dir().dirName() != "recovery" || !hash.match(folder.fileName()).hasMatch() || folder.isSymLink()) {
-        qWarning("not a recovery folder, left alone: %s", qUtf8Printable(path));
-        return;
-    }
-    if (folder.isDir()) QDir(path).removeRecursively();
-}
+void CloudPage::remove_copy(const QString& path) { remove_recovery_folder(path); }
 
 void CloudPage::write_recovery() {
     if (host_.is_busy() || stroke_) return QTimer::singleShot(2000, this, &CloudPage::write_recovery);  // as soon as that is done
@@ -330,9 +372,31 @@ void CloudPage::write_recovery() {
     }
 }
 
+bool CloudPage::accept_losses(const QString& path) {
+    std::vector<std::pair<std::string, std::string>> items;
+    if (!path.isEmpty()) {
+        std::vector<std::string> lost;
+        if (!busy(tr_("save_as").remove("…"), [&](const Report&) { lost = editor_->losses(path.toStdString()); }, "save_failed")) return false;
+        std::string joined;
+        for (const auto& name : lost) joined += (joined.empty() ? "" : ", ") + name;
+        if (!lost.empty()) items.emplace_back("fields", joined);
+    }
+    if (const auto pending = editor_->suggestions()) items.emplace_back("pending", std::to_string(pending));
+    std::erase_if(items, [&](const auto& item) { return accepted_losses_.count(item) > 0; });
+    if (items.empty()) return true;
+    QStringList lines;
+    for (const auto& [what, detail] : items) lines << "· " + tr_(("loss_" + what).c_str(), {{"detail", QString::fromStdString(detail)}});
+    const QString format = path.isEmpty() ? (document_->sequence() ? QString("FRAMES") : QFileInfo(QString::fromStdString(document_->path())).suffix().toUpper())
+                                          : QFileInfo(path).suffix().toUpper();
+    if (!ask("loss_title", tr_("loss_intro", {{"format", format}}) + "\n\n" + lines.join("\n") + "\n\n" + tr_("loss_save") + "?")) return false;
+    accepted_losses_.insert(items.begin(), items.end());
+    return true;
+}
+
 bool CloudPage::save() {
     if (!editor_) return false;
     if (!editor_->dirty()) return say(tr_("status_nothing_to_save"), 5000), true;
+    if (!accept_losses(single() && editor_->removed() ? QString::fromStdString(document_->path()) : QString())) return false;
     if (single() && editor_->removed()) return save_cloud(QString::fromStdString(document_->path()));
     const QString name = QString::fromStdString(document_->title());
     if (!busy(tr_("saving", {{"name", name}}), [this](const Report&) { editor_->save(); }, "save_failed")) return false;
@@ -346,21 +410,20 @@ bool CloudPage::save() {
 bool CloudPage::save_cloud(const QString& path) {
     if (!single() || path.isEmpty()) return false;
     const QString recovery = recovery_folder();
-    if (!busy(tr_("saving", {{"name", QFileInfo(path).fileName()}}), [&](const Report&) { editor_->save_as(path.toStdString()); }, "save_failed")) return false;
+    if (!editor_->points_left()) return host_.fail("save_failed", tr_("empty_map")), false;
+    QString note;
+    if (!busy(tr_("saving", {{"name", QFileInfo(path).fileName()}}), [&](const Report&) { note = host_.backup(path), editor_->save_as(path.toStdString()); }, "save_failed")) return false;
     remove_copy(recovery);
-    say(tr_("status_saved", {{"path", path}}), 10000);
+    host_.remember(path);
+    say(tr_("status_saved", {{"path", path}}) + (note.isEmpty() ? QString() : "  ·  " + note), 10000);
     return sync(), true;
 }
 
 bool CloudPage::save_as() {
     if (!single()) return false;
-    const QString path = QFileDialog::getSaveFileName(this, tr_("save_as"), QString::fromStdString(document_->path()), "PCD (*.pcd);;PLY (*.ply);;XYZ (*.xyz);;CSV (*.csv);;LiDAR (*.bin);;NumPy (*.npy)");
+    const QString path = QFileDialog::getSaveFileName(this, tr_("save_as"), QString::fromStdString(document_->path()), "PCD point cloud (*.pcd);;PLY point cloud (*.ply);;LAS point cloud (*.las);;LAZ point cloud (*.laz);;XYZ text (*.xyz);;CSV text (*.csv);;LiDAR scan (*.bin);;NumPy array (*.npy);;NumPy archive (*.npz)");
     if (path.isEmpty()) return false;
-    std::vector<std::string> lost;
-    if (!busy(tr_("save_as").remove("…"), [&](const Report&) { lost = editor_->losses(path.toStdString()); }, "save_failed")) return false;
-    QStringList names;
-    for (const auto& name : lost) names << QString::fromStdString(name);
-    if (!lost.empty() && !ask("loss_title", tr_("loss_intro", {{"format", "." + QFileInfo(path).suffix()}}) + "\n\n· " + tr_("loss_fields", {{"detail", names.join(", ")}}) + "\n\n" + tr_("loss_save") + "?")) return false;
+    if (!accept_losses(path)) return false;
     return save_cloud(path);
 }
 
@@ -435,9 +498,21 @@ void CloudPage::show_range(int first, int last) {
     first = std::clamp(first, 0, top), last = std::clamp(last, first, top);
     std::vector<std::size_t> wanted;
     for (int frame = first; frame <= last; ++frame) wanted.push_back(static_cast<std::size_t>(frame));
-    const auto anchor = [&](std::size_t frame) { return timeline_->follows_sensor() ? document_->pose(frame) : Eigen::Matrix4d(Eigen::Matrix4d::Identity()); };
-    const auto& shown = editor_->shown();
-    const Eigen::Matrix4d before = shown.empty() ? anchor(wanted.front()) : anchor(shown.front());
+    show_frames(std::move(wanted));
+}
+
+bool CloudPage::show_frames(std::vector<std::size_t> wanted, bool ask_first) {  // label_tools.show_frames
+    if (!document_) return false;
+    std::sort(wanted.begin(), wanted.end());
+    wanted.erase(std::unique(wanted.begin(), wanted.end()), wanted.end());
+    std::erase_if(wanted, [&](std::size_t frame) { return frame >= document_->size(); });
+    if (wanted.empty()) return false;
+    if (ask_first && document_->sequence() && !editor_->shown().empty()) {
+        std::size_t estimate = 0;
+        for (const auto frame : wanted) estimate += document_->estimate(frame);
+        if (estimate > kFramePointLimit && !ask("frames", tr_("frames_many", {{"n", grouped(wanted.size())}, {"p", grouped(estimate)}}))) return false;
+    }
+    const auto before = editor_->shown().empty() ? std::nullopt : anchor_pose();
     std::pair<double, double> height, intensity;
     if (!busy(tr_("frames_loading", {{"n", number(wanted.size())}}), [&](const Report& report) {
             for (std::size_t k = 0; k < wanted.size(); ++k) document_->frame(wanted[k]), report(k, wanted.size());
@@ -445,28 +520,219 @@ void CloudPage::show_range(int first, int last) {
             editor_->show(wanted);
             auto_boxes_->trim();
         }))
-        return;
+        return false;
     std::erase_if(counts_, [&](const auto& item) { return !document_->loaded(item.first); });
     viewport_->show_frames(document_.get(), wanted);
-    viewport_->camera().carry(anchor(wanted.front()) * before.inverse());  // what the view is fixed to stays put
+    if (const auto after = anchor_pose(); before && after) viewport_->camera().carry(*after * before->inverse());  // what the view is fixed to stays put
     Look look = viewport_->look();
     look.height = height, look.intensity = intensity;
     viewport_->set_look(look);
     if (document_->sequence()) {
         QStringList names;
         for (std::size_t i = 0; i < document_->size(); ++i) names << QString::fromStdString(document_->name(i));
-        timeline_->show_range(tr_, names, first, last);
+        timeline_->show_range(tr_, names, static_cast<int>(wanted.front()), static_cast<int>(wanted.back()));
     }
     active_box_.reset(), chosen_object_.reset(), last_smart_.reset();
-    fill_classes(), fill_boxes(), draw_boxes(), place_axes(), sync();
+    fill_classes(), fill_boxes(), fill_paint_frames(), fill_frame_list(), draw_boxes(), place_axes(), sync();
     refresh_statistics();
+    if (document_->sequence() && !host_.unattended()) {
+        std::size_t points = 0;
+        for (const auto frame : wanted) points += document_->frame(frame).size();
+        say(tr_("status_frames", {{"n", grouped(wanted.size())}, {"p", grouped(points)}}), 8000);
+    }
+    return true;
 }
 
-void CloudPage::step(int direction, bool whole) {
+void CloudPage::step(int direction, bool whole) {  // the frames shown slide on, as many as now
     if (!editor_ || editor_->shown().empty()) return;
-    const int span = static_cast<int>(editor_->shown().back() - editor_->shown().front()), at = static_cast<int>(editor_->shown().front());
+    const auto& shown = editor_->shown();
+    const int span = static_cast<int>(shown.back() - shown.front()), at = static_cast<int>(shown.front());
     const int first = std::clamp(at + direction * (whole ? span + 1 : 1), 0, static_cast<int>(document_->size()) - 1 - span);
-    if (first != at) show_range(first, first + span);
+    if (first == at) return;
+    std::vector<std::size_t> wanted;
+    for (const auto frame : shown) wanted.push_back(static_cast<std::size_t>(first + static_cast<int>(frame) - at));
+    show_frames(std::move(wanted));
+}
+
+std::optional<Eigen::Matrix4d> CloudPage::anchor_pose() const {  // label_tools._anchor_pose: None is the world
+    if (!editor_ || editor_->shown().empty() || !document_->sequence()) return std::nullopt;
+    switch (timeline_->anchor()) {
+        case TimelineBar::Anchor::Lidar:
+            if (document_->sequence()->poses()) return document_->pose(editor_->shown().front());
+            return std::nullopt;
+        case TimelineBar::Anchor::Object:
+            if (!anchor_object_) return std::nullopt;
+            for (const auto index : editor_->shown())
+                for (const auto& box : document_->frame(index).boxes)
+                    if (box.instance == *anchor_object_) {
+                        const auto world = labels::moved(box, document_->frame(index).pose);
+                        Eigen::Matrix4d pose = Eigen::Matrix4d::Identity();  // tracking.pose_of
+                        pose.block<2, 2>(0, 0) << std::cos(world.yaw), -std::sin(world.yaw), std::sin(world.yaw), std::cos(world.yaw);
+                        pose.block<3, 1>(0, 3) = Eigen::Vector3d(world.center[0], world.center[1], world.center[2]);
+                        return pose;
+                    }
+            return std::nullopt;
+        default: return std::nullopt;
+    }
+}
+
+void CloudPage::anchor_changed() {  // label_tools._anchor_changed: the chosen box's object, when the view follows it
+    if (timeline_->anchor() == TimelineBar::Anchor::Object && active_box_ && document_->loaded(active_box_->first)) {
+        const auto& boxes = document_->frame(active_box_->first).boxes;
+        if (active_box_->second < boxes.size() && boxes[active_box_->second].instance) anchor_object_ = boxes[active_box_->second].instance;
+    }
+    place_axes();
+}
+
+void CloudPage::fill_frame_list() {
+    if (!document_ || !document_->sequence()) return;
+    const QSignalBlocker quiet(panel_->frame_list);
+    const auto dirty = editor_->dirty_frames();
+    if (panel_->frame_list->count() != static_cast<int>(document_->size())) {
+        panel_->frame_list->clear();
+        for (std::size_t i = 0; i < document_->size(); ++i) panel_->frame_list->addItem(QString::fromStdString(document_->name(i)));
+        listed_dirty_.clear();
+    }
+    for (const auto index : listed_dirty_)
+        if (!dirty.count(index)) panel_->frame_list->item(static_cast<int>(index))->setText(QString::fromStdString(document_->name(index)));
+    for (const auto index : dirty) panel_->frame_list->item(static_cast<int>(index))->setText(QString::fromStdString(document_->name(index)) + "  *");
+    listed_dirty_ = dirty;
+    panel_->frame_list->clearSelection();
+    for (const auto index : editor_->shown()) panel_->frame_list->item(static_cast<int>(index))->setSelected(true);
+    if (!editor_->shown().empty()) panel_->frame_list->scrollToItem(panel_->frame_list->item(static_cast<int>(editor_->shown().front())));
+    const std::string& source = document_->sequence()->pose_source();
+    panel_->pose_source->setText(tr_("frames_poses", {{"source", source.empty() ? tr_("frames_poses_none") : QString::fromStdString(source)}}));
+}
+
+void CloudPage::choose_poses() {
+    const QString path = QFileDialog::getOpenFileName(this, tr_("frames_choose_poses"), QString::fromStdString(document_->path()), "Poses (*.txt *.tum *.csv);;* (*)");
+    if (path.isEmpty()) return;
+    try {
+        document_->use_poses(path.toStdString());
+    } catch (const std::exception& error) {
+        return host_.fail("frames_choose_poses", QString::fromUtf8(error.what()));
+    }
+    reshow();
+}
+
+void CloudPage::no_poses() {
+    document_->drop_poses();
+    reshow();
+}
+
+void CloudPage::reshow() {  // the frames shown, again, as they are now placed
+    const auto shown = editor_->shown();
+    viewport_->show_frames(nullptr, {});
+    show_frames(shown, false);
+}
+
+void CloudPage::fill_paint_frames() {
+    if (!editor_) return;
+    const QSignalBlocker quiet(panel_->paint_frame);
+    const auto kept = editor_->paint_frame;
+    panel_->paint_frame->clear();
+    panel_->paint_frame->addItem(tr_("frames_paint_all"));
+    for (const auto index : editor_->shown()) panel_->paint_frame->addItem(QString::fromStdString(document_->name(index)), QVariant::fromValue<qulonglong>(index));
+    const int at = kept ? panel_->paint_frame->findData(QVariant::fromValue<qulonglong>(*kept)) : 0;
+    panel_->paint_frame->setCurrentIndex(std::max(at, 0));
+    if (at < 0) editor_->paint_frame.reset();  // that frame is no longer shown
+}
+
+void CloudPage::solo_class() {
+    std::set<std::uint16_t> others = {labels::kUnlabeled};
+    for (const auto number : document_->classes().numbers()) others.insert(number);
+    others.erase(active_class_);
+    editor_->hidden = editor_->hidden == others ? std::set<std::uint16_t>() : others;
+    editor_->clear_selection();
+    fill_classes(), draw_boxes();
+}
+
+void CloudPage::all_classes(int column) {
+    if (column != Panel::kShown && column != Panel::kLocked) return;
+    std::set<std::uint16_t> everything = {labels::kUnlabeled};
+    for (const auto number : document_->classes().numbers()) everything.insert(number);
+    if (column == Panel::kShown) {
+        editor_->hidden = editor_->hidden.empty() ? everything : std::set<std::uint16_t>();
+        if (!editor_->hidden.empty()) editor_->clear_selection();
+    } else {
+        editor_->locked = editor_->locked.empty() ? everything : std::set<std::uint16_t>();
+    }
+    fill_classes(), draw_boxes();
+}
+
+void CloudPage::load_preset(int index) {
+    const QString name = panel_->presets->itemData(index).toString();
+    std::optional<labels::ClassList> replacement;
+    if (name == "file") {
+        const QString start = QFileInfo(QString::fromStdString(document_->path())).absolutePath();
+        const QString path = QFileDialog::getOpenFileName(this, tr_("classes_load"), start, "YAML (*.yaml *.yml);;* (*)");
+        if (!path.isEmpty()) {
+            try {
+                replacement = labels::ClassList::load(path.toStdString());
+            } catch (const std::exception& error) {
+                host_.fail("classes_load", QString::fromUtf8(error.what()));
+            }
+        }
+    } else if (!name.isEmpty()) {
+        replacement = labels::ClassList(name.toStdString());
+    }
+    {
+        const QSignalBlocker quiet(panel_->presets);
+        panel_->presets->setCurrentIndex(0);
+    }
+    if (!replacement) return;
+    {
+        const session::LabelEditor::Step one(*editor_);
+        editor_->edit_classes() = std::move(*replacement);
+    }
+    const auto numbers = document_->classes().numbers();
+    active_class_ = numbers.empty() ? labels::kUnlabeled : numbers.front();
+    fill_classes(), draw_boxes(), show_active();  // numbers the labels use without a class get one there
+}
+
+void CloudPage::save_classes() {
+    const auto* sequence = document_->sequence();
+    const QString start = sequence ? QString::fromStdString((std::filesystem::path(document_->path().substr(0, document_->path().find("::"))) / "labels.yaml").string())
+                                   : QFileInfo(QString::fromStdString(document_->path())).absolutePath() + "/labels.yaml";
+    const QString path = host_.unattended() ? start : QFileDialog::getSaveFileName(this, tr_("classes_save"), start, "YAML (*.yaml)");
+    if (path.isEmpty()) return;
+    try {
+        document_->classes().save(path.toStdString());
+    } catch (const std::exception& error) {
+        host_.fail("classes_save", QString::fromUtf8(error.what()));
+    }
+}
+
+bool CloudPage::save_labels_only() {
+    bool written = false;
+    if (!busy(tr_("labels_only"), [&](const Report&) { written = editor_->save_labels_only(); }, "save_failed")) return false;
+    if (!written) return say(tr_("labels_only_refused"), 8000), false;
+    remove_recovery();
+    if (const auto* sequence = document_->sequence()) say(tr_("status_saved", {{"path", QString::fromStdString(sequence->work_folder().string())}}), 10000);
+    else say(tr_("labels_only_saved", {{"name", QFileInfo(QString::fromStdString(document_->path() + ".labels.npz")).fileName()}}), 8000);
+    return sync(), true;
+}
+
+void CloudPage::export_boxes() {
+    auto rows = editor_->boxes_shown();
+    if (rows["boxes"].empty()) {  // none yet: fitted to the objects first, as in Python
+        session::Made made;
+        if (!busy(tr_("boxes_fit"), [&](const Report&) { made = editor_->boxes_for_objects(box_options()); })) return;
+        rows = editor_->boxes_shown();
+        fill_boxes(), draw_boxes();
+    }
+    if (rows["boxes"].empty()) return say(tr_("boxes_none"), 8000);
+    const auto* sequence = document_->sequence();
+    const QString start = sequence ? QString::fromStdString((sequence->folder() / "frame.boxes.json").string())
+                                   : QString::fromStdString((std::filesystem::path(document_->path()).replace_extension().string()) + ".boxes.json");
+    const QString path = host_.unattended() ? start : QFileDialog::getSaveFileName(this, tr_("boxes_export"), start, "JSON (*.json)");
+    if (path.isEmpty()) return;
+    try {
+        io::write_replacing(path.toStdString(), [&](std::ostream& out) { out << labels::python_json(rows, 1, false); });
+    } catch (const std::exception& error) {
+        return host_.fail("boxes_export", QString::fromUtf8(error.what()));
+    }
+    say(tr_("boxes_saved", {{"n", number(rows["boxes"].size())}, {"name", QFileInfo(path).fileName()}}), 8000);
 }
 
 void CloudPage::sync() {
@@ -488,6 +754,7 @@ void CloudPage::sync() {
 
 void CloudPage::fill_marks() {
     if (!document_->sequence()) return;
+    if (editor_->dirty_frames() != listed_dirty_) fill_frame_list();
     static const auto as_ints = [](const std::set<std::size_t>& from) { return std::set<int>(from.begin(), from.end()); };
     std::set<int> labeled;
     for (std::size_t i = 0; i < document_->size(); ++i)
@@ -525,8 +792,9 @@ void CloudPage::refresh_statistics() {
     }
     std::size_t total = 0;
     for (const auto& [_, count] : points) total += count;
-    points_left_ = total, host_.drew();
+    points_left_ = total;
     const std::size_t left = points.count(0) ? points.at(0) : 0;
+    labeled_ = total - left, total_points_ = total, host_.drew();
     {
         const QSignalBlocker quiet(panel_->classes);
         for (int row = 0; row < panel_->classes->topLevelItemCount(); ++row) {
@@ -565,21 +833,36 @@ void CloudPage::fill_colours() {
     const QSignalBlocker quiet(panel_->colour);
     panel_->colour->clear();
     panel_->colour->addItem(tr_("colour_height"), static_cast<int>(Colour::Height));
-    if (document_->has_intensity()) panel_->colour->addItem("intensity", static_cast<int>(Colour::Intensity));
     if (document_->has_rgb()) panel_->colour->addItem(tr_("colour_rgb"), static_cast<int>(Colour::Rgb));
     panel_->colour->addItem(tr_("colour_label"), static_cast<int>(Colour::Class));
     panel_->colour->addItem(tr_("colour_instance"), static_cast<int>(Colour::Instance));
+    for (const auto& field : document_->number_fields())  // any numeric field, by its own name (cloud_editor.colour_modes)
+        panel_->colour->addItem(QString::fromStdString(field), QString::fromStdString(field));
     panel_->colour->setCurrentIndex(std::max(panel_->colour->findData(kept), 0));
     apply_look();
 }
 
 void CloudPage::set_colour(Colour colour) {
-    if (const int at = panel_->colour->findData(static_cast<int>(colour)); at >= 0) panel_->colour->setCurrentIndex(at);
+    const QVariant wanted = colour == Colour::Intensity ? QVariant(QString("intensity")) : QVariant(static_cast<int>(colour));
+    if (const int at = panel_->colour->findData(wanted); at >= 0) panel_->colour->setCurrentIndex(at);
 }
 
 void CloudPage::apply_look() {
     Look look = viewport_->look();
-    look.colour = static_cast<Colour>(panel_->colour->currentData().toInt());
+    const QVariant chosen = panel_->colour->currentData();
+    if (chosen.typeId() == QMetaType::QString) {  // a field of the points, put where intensity goes
+        const std::string field = chosen.toString().toStdString();
+        if (document_ && editor_ && document_->coloured_field() != field) {
+            if (!busy(tr_("converting"), [&](const Report&) { document_->colour_by(field); })) return;
+            const auto shown = editor_->shown();
+            viewport_->show_frames(nullptr, {});  // to the graphics card again, with the field
+            viewport_->show_frames(document_.get(), shown);
+            look.intensity = document_->intensity_range(shown);
+        }
+        look.colour = Colour::Intensity;
+    } else {
+        look.colour = static_cast<Colour>(chosen.toInt());
+    }
     look.point_size = static_cast<float>(panel_->size->value());
     look.shading = panel_->shading->isChecked();
     viewport_->set_look(look);
@@ -677,20 +960,28 @@ void CloudPage::draw_boxes() {
     viewport_->set_lines(std::move(lines));
 }
 
-void CloudPage::place_axes() {
-    const bool sensor = editor_ && !editor_->shown().empty() && timeline_->follows_sensor();
-    viewport_->set_axes(sensor ? document_->pose(editor_->shown().front()) : Eigen::Matrix4d(Eigen::Matrix4d::Identity()));
-}
+void CloudPage::place_axes() { viewport_->set_axes(anchor_pose().value_or(Eigen::Matrix4d::Identity())); }
 
 void CloudPage::show_active() {
     if (!document_) return;
-    active_->setVisible(editor_->labeling);
+    bar_->setVisible(editor_->labeling);
     const auto& classes = document_->classes();
     const auto rgb = classes.rgb(active_class_);
     const QString name = QString::fromStdString(classes.name(active_class_)).toHtmlEscaped();
-    active_->setText(QString("<span style='color: rgb(%1,%2,%3); font-size: 15px;'>■</span>&nbsp; <b>%4</b>&nbsp;&nbsp; %5").arg(rgb[0]).arg(rgb[1]).arg(rgb[2])
-                         .arg(tr_("class_active", {{"name", name}}), editor_->rule == Rule::Unlabeled ? "🛡 " + tr_("label_protect") : panel_->rule->currentText()));
-    active_->adjustSize();
+    active_->setText(QString("<span style='color: rgb(%1,%2,%3); font-size: 15px;'>■</span>&nbsp; <b>%4</b>").arg(rgb[0]).arg(rgb[1]).arg(rgb[2]).arg(tr_("class_active", {{"name", name}})));
+    const bool protecting = editor_->rule != Rule::All;  // timeline.LabelBar.update_state
+    {
+        const QSignalBlocker quiet(protect_);
+        protect_->setChecked(protecting);
+    }
+    protect_->setIcon(protecting ? QIcon(":/icons/shield.png") : QIcon());  // drawn: an emoji needs a font not every computer has
+    protect_->setText(tr_("label_protect") + (protecting ? "  ON" : "  OFF"));
+    protect_->setToolTip(tr_("label_protect_tip"));
+    protect_->setStyleSheet(QString("QPushButton { color: #f2f4f8; font-weight: 700; padding: 4px 10px; border-radius: 5px; border: 1px solid %1; background-color: %2; }")
+                                .arg(protecting ? "#4cc26a" : "#8a8f99", protecting ? "rgba(76, 194, 106, 0.30)" : "transparent"));
+    bar_->adjustSize();
+    panel_->apply->setText(tr_("label_apply", {{"name", QString::fromStdString(classes.name(active_class_))}}));
+    tint(panel_->apply, rgb);
     panel_->boxes_class->setText(tr_("boxes_class", {{"name", QString::fromStdString(classes.name(active_class_))}}));
     viewport_->set_brush(radius_->value(), viewport_->tool() == Tool::Select ? std::array<int, 3>{255, 51, 204} : viewport_->tool() == Tool::Smart ? std::array<int, 3>{76, 217, 115} : viewport_->tool() == Tool::Delete ? std::array<int, 3>{255, 38, 26} : rgb);
 }
@@ -710,6 +1001,7 @@ void CloudPage::set_tool(Tool tool) {
 
 std::vector<Extra> CloudPage::extras() {
     std::vector<Extra> out = {{Extra::Menu::File, "labels_load", "button_labels_open", {}, [this] { choose_labels(); }},
+                              {Extra::Menu::File, "labels_only", "button_labels_save", QKeySequence("Ctrl+Alt+S"), [this] { if (editor_) save_labels_only(), sync(); }},
                               {Extra::Menu::File, "label_export", "button_export", QKeySequence("Ctrl+E"), [this] { choose_export(); }},
                               {Extra::Menu::Edit, "review_next", nullptr, QKeySequence("N"), [this] { next_area(); }},
                               {Extra::Menu::Convert, "to_voxels", nullptr, {}, [this] { choose_voxels(); }},
@@ -724,7 +1016,11 @@ std::vector<Extra> CloudPage::extras() {
 QString CloudPage::summary() const {
     if (single() && !editor_->labeling)
         return tr_("cloud_counts", {{"n", grouped(points_left_)}, {"v", grouped(points_left_ - std::min(points_left_, hidden_points_))}, {"r", grouped(editor_->removed())}, {"s", grouped(editor_->selected())}});
-    return tr_("status_points", {{"drawn", grouped(viewport_->drawn())}, {"total", grouped(viewport_->total())}});
+    QString out = tr_("status_points", {{"drawn", grouped(viewport_->drawn())}, {"total", grouped(viewport_->total())}});
+    if (editor_ && editor_->labeling) {  // cloud_editor.summary: the selection, and how much is labeled
+        if (labeled_ && total_points_) out += "  ·  " + tr_.numbers("label_share", {{"p", 100.0 * static_cast<double>(labeled_) / static_cast<double>(total_points_)}});
+    }
+    return out;
 }
 
 void CloudPage::look(const char* name) {
@@ -892,13 +1188,14 @@ void CloudPage::propagate() {
     if (!document_->sequence() || !document_->sequence()->poses()) return say(tr_("frames_need_poses"));
     session::LabelEditor::Carried carried;
     const double radius = panel_->frame_radius->value();
-    if (!busy(tr_("frames_propagate"), [&](const Report& report) { carried = editor_->propagate(radius, report); })) return;
+    if (!host_.busy_cancellable(tr_("frames_propagate"), [&](const Report& report) { carried = editor_->propagate(radius, report, host_.stopped); }, "open_failed")) return;
     say(tr_("status_propagated", {{"n", grouped(carried.points)}, {"f", number(carried.frames)}}), 10000);
 }
 
 void CloudPage::choose_box(std::optional<std::pair<std::size_t, std::size_t>> box, bool look_at_it) {
     active_box_ = box, box_chosen_last_ = box.has_value();
     if (box) chosen_object_.reset();
+    if (document_->sequence()) anchor_changed();
     fill_boxes(), draw_boxes();
     if (!box || !look_at_it) return;
     view::Bounds bounds;
@@ -954,8 +1251,8 @@ void CloudPage::edit_class(bool fresh) {
     if (!answer) return;
     {
         const session::LabelEditor::Step one(*editor_);
-        apply_class(editor_->edit_classes(), wanted, *answer);
-        active_class_ = wanted;
+        apply_class(editor_->edit_classes(), *answer);
+        active_class_ = answer->number;
     }
     sync(), show_active();
 }

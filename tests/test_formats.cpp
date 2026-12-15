@@ -12,6 +12,7 @@
 #include "mapbarber/io/label_io.hpp"
 #include "mapbarber/io/npy.hpp"
 #include "mapbarber/io/safe_write.hpp"
+#include "mapbarber/io/zip.hpp"
 
 namespace fs = std::filesystem;
 using namespace mapbarber::io;
@@ -201,4 +202,30 @@ TEST_CASE("NumPy arrays with more than three columns keep their rows together") 
     give({6, 2}, Scalar::F8, wide.data());
     CHECK_THROWS(read_cloud(path));
     fs::remove(path);
+}
+
+TEST_CASE(".npz point archives: the array Python takes, and what saving one writes") {
+    const fs::path folder = fs::path(MAPBARBER_GOLDEN_DIR) / "npz";
+    std::ifstream in(folder / "expected.json");
+    const auto all = json::parse(in);
+    const fs::path out = fs::temp_directory_path() / "mapbarber_npz_points";
+    fs::create_directories(out);
+    for (const auto& [name, info] : all.items()) {
+        INFO(name);
+        if (info.contains("error")) {
+            CHECK_THROWS(read_cloud(folder / name));
+            continue;
+        }
+        const auto table = read_cloud(folder / name);
+        REQUIRE(table.size() == info["xyz"].size());
+        for (std::size_t i = 0; i < table.size(); ++i)
+            for (int a = 0; a < 3; ++a) CHECK(table.coordinate(i, a) == info["xyz"][i][a].get<double>());
+        CHECK(table.synthetic == info["fields"].is_null());
+        if (!info["fields"].is_null()) CHECK(table.fields().size() == info["fields"].size());
+        save_cloud(out / "saved.npz", table);
+        const auto mine = read_npz(out / "saved.npz", "points"), theirs = read_npz(folder / info["saved"].get<std::string>(), "points");
+        CHECK(zip_names(out / "saved.npz") == zip_names(folder / info["saved"].get<std::string>()));
+        CHECK((mine.type == theirs.type && mine.shape == theirs.shape && std::equal(mine.data.begin(), mine.data.end(), theirs.data.begin(), theirs.data.end())));
+    }
+    fs::remove_all(out);
 }

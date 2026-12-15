@@ -1613,3 +1613,432 @@ def make_grids():
 
 if __name__ == "__main__":
     make_editing()
+
+
+# ---- Argoverse 2: feather files (Apache Arrow IPC) and the logs made of them (tests/golden/argoverse). Needs pyarrow,
+# which the Python version only needs for this: PYTHONPATH=<folder with pyarrow> ... make_goldens.py
+
+ARGOVERSE = os.path.join(os.path.dirname(ROOT), "argoverse")
+
+
+def make_feather_cases(folder):
+    """Feather files with every column type the C++ reader takes or skips, in every compression; and what pyarrow reads."""
+    import pyarrow as pa
+    import pyarrow.feather as feather
+    os.makedirs(folder, exist_ok=True)
+    rows = 7
+    columns = {
+        "i8": pa.array([-128, -1, 0, 1, 127, 5, -5], pa.int8()), "u8": pa.array([0, 1, 2, 254, 255, 7, 9], pa.uint8()),
+        "i16": pa.array([-32768, -2, 0, 3, 32767, 9, 1], pa.int16()), "u16": pa.array([0, 65535, 1, 2, 3, 4, 5], pa.uint16()),
+        "i32": pa.array([-2 ** 31, -3, 0, 4, 2 ** 31 - 1, 8, 2], pa.int32()), "u32": pa.array([0, 2 ** 32 - 1, 1, 2, 3, 4, 5], pa.uint32()),
+        "i64": pa.array([-2 ** 63, 315966253660357000, 0, 5, 2 ** 63 - 1, 1, 2], pa.int64()),
+        "u64": pa.array([0, 1, 2, 3, 2 ** 62, 5, 6], pa.uint64()),
+        "f16": pa.array(np.array([0.0, -0.0, 1.5, -65504.0, 6.1e-5, 3.0e-7, 1000.25], np.float16)),
+        "f32": pa.array(np.array([0.1, -2.5, 3.4e38, 1e-40, 7.0, 8.0, 9.0], np.float32)),
+        "f64": pa.array([0.1, None, -1e300, 2.0, 5e-324, 6.0, 7.0], pa.float64()),
+        "flag": pa.array([True, False, None, True, True, False, True], pa.bool_()),
+        "text": pa.array(["a", "", None, "ü한", "x" * 40, "y", "z"], pa.string()),
+        "large": pa.array(["one", "two", "three", "", "five", None, "seven"], pa.large_string()),
+        "raw": pa.array([b"\x00\x01", b"", b"z", b"q", b"r", b"s", b"t"], pa.binary()),
+        "kind": pa.array(["CAR", "BUS", "CAR", "DOG", "CAR", "BUS", "DOG"]).dictionary_encode(),
+        "day": pa.array([0, 1, 2, 3, 4, 5, 18000], pa.date32()),
+        "stamp": pa.array([0, 1, 2, 3, 4, 5, 6], pa.timestamp("ns")),
+        "nested": pa.array([[1, 2], [], None, [3], [4, 5, 6], [7], [8]], pa.list_(pa.int32())),
+        "pair": pa.array([{"a": i, "b": str(i)} for i in range(rows)]),
+        "after": pa.array(np.arange(rows, dtype=np.float32) * 0.5),
+    }
+    table = pa.table(columns)
+    out = {}
+    for name, options in (("lz4", {}), ("zstd", {"compression": "zstd"}), ("plain", {"compression": "uncompressed"}),
+                          ("chunks", {"compression": "lz4", "chunksize": 3})):
+        feather.write_feather(table, os.path.join(folder, name + ".feather"), **options)
+        read = feather.read_table(os.path.join(folder, name + ".feather"))
+        assert read.equals(table)
+    for name in columns:
+        if name in ("nested", "pair"):
+            continue
+        if name in ("day", "stamp"):
+            values = table.column(name).cast(pa.int32() if name == "day" else pa.int64()).to_pylist()
+        else:
+            values = table.column(name).to_pylist()
+        if name == "raw":
+            values = [v.decode("latin-1") for v in values]
+        if name in ("f16", "f32", "f64"):
+            values = [None if v is None else float(v) for v in values]
+        out[name] = values
+    with open(os.path.join(folder, "damaged.feather"), "wb") as f:  # cut short
+        f.write(open(os.path.join(folder, "plain.feather"), "rb").read()[:300])
+    with open(os.path.join(folder, "v1.feather"), "wb") as f:
+        f.write(b"FEA1" + b"\0" * 60 + b"FEA1")
+    return {"rows": rows, "columns": out, "skipped": ["nested", "pair"]}
+
+
+def make_argoverse_inputs(root):
+    import pyarrow as pa
+    import pyarrow.feather as feather
+    random = np.random.default_rng(20261215)
+    logs = {"0c61aea3-3cba-35f3-8971-df42cd5b9b1a": True, "7fab2350-7eaf-3b7e-a39d-6937a4c1bede": False}
+    stamps = [315966253660357000, 315966253760357000, 315966253860357000]
+    for log, annotated in logs.items():
+        folder = os.path.join(root, "val", log)
+        lidar = os.path.join(folder, "sensors", "lidar")
+        os.makedirs(lidar)
+        for k, stamp in enumerate(stamps):
+            n = 40 + 7 * k
+            xyz = random.uniform(-60, 60, (n, 3)).astype(np.float16)
+            columns = {"x": xyz[:, 0], "y": xyz[:, 1], "z": xyz[:, 2], "intensity": random.integers(0, 256, n).astype(np.uint8)}
+            if annotated or k != 1:  # one sweep without its laser numbers
+                columns["laser_number"] = random.integers(0, 32, n).astype(np.uint8)
+            columns["offset_ns"] = random.integers(0, 10 ** 8, n).astype(np.int32)
+            options = ({}, {"compression": "zstd"}, {"compression": "uncompressed"})[k]
+            feather.write_feather(pa.table(columns), os.path.join(lidar, f"{stamp}.feather"), **options)
+        # poses at their own times: each sweep takes the nearest one (a tie goes to the first)
+        times = [stamps[0] - 4, stamps[0] + 6, stamps[1] - 50, stamps[1] + 50, stamps[2] + 3]
+        turns = [_rotation_z(0.1 * k + (0.3 if annotated else 0.0)) for k in range(len(times))]
+        feather.write_feather(pa.table({"timestamp_ns": times, "qw": [t[0] for t in turns], "qx": [0.0] * 5, "qy": [0.0] * 5,
+                                        "qz": [t[3] for t in turns], "tx_m": [10.0 * k for k in range(5)],
+                                        "ty_m": [1.0 + k for k in range(5)], "tz_m": [0.25] * 5}),
+                              os.path.join(folder, "city_SE3_egovehicle.feather"))
+        if not annotated:
+            continue
+        rows = []
+        for k, stamp in enumerate(stamps):
+            for track, category in (("t-car", "REGULAR_VEHICLE"), ("t-walk", "PEDESTRIAN"), ("t-bus", "BUS")):
+                if track == "t-bus" and k == 0:
+                    continue  # appears later, so it is numbered after the others
+                tilt = _rotation_z(0.2 * k - 0.4)
+                rows.append({"timestamp_ns": stamp, "track_uuid": track, "category": category,
+                             "length_m": 4.5, "width_m": 1.9, "height_m": 1.6, "qw": tilt[0], "qx": 0.01, "qy": -0.02,
+                             "qz": tilt[3], "tx_m": 5.0 + k, "ty_m": -2.0, "tz_m": 0.8, "num_interior_pts": 30 + k})
+        rows.append(dict(rows[0], timestamp_ns=stamps[1] + 1, track_uuid="t-ghost"))  # at no sweep's time
+        table = pa.table({key: [r[key] for r in rows] for key in rows[0]})
+        table = table.set_column(table.schema.get_field_index("category"), "category",
+                                 table.column("category").dictionary_encode())
+        table = table.set_column(table.schema.get_field_index("track_uuid"), "track_uuid",
+                                 table.column("track_uuid").cast(pa.large_string()))
+        feather.write_feather(table, os.path.join(folder, "annotations.feather"), chunksize=4)
+    os.makedirs(os.path.join(root, "val", "not-a-log", "sensors"))
+
+
+def make_argoverse():
+    from mapbarber import argoverse, datasets
+    shutil.rmtree(ARGOVERSE, ignore_errors=True)
+    out = {"feather": make_feather_cases(os.path.join(ARGOVERSE, "feather"))}
+    root = os.path.join(ARGOVERSE, "av2")
+    make_argoverse_inputs(root)
+    rel = lambda p: os.path.relpath(p, ARGOVERSE) if p else None
+    split = os.path.join(root, "val")
+    out["find"], out["parts"], out["sequences"] = {}, {}, {}
+    for path in (split, os.path.join(split, "0c61aea3-3cba-35f3-8971-df42cd5b9b1a"), os.path.join(split, "not-a-log"), root):
+        found = datasets.find(path)
+        out["find"][rel(path)] = None if found is None else {"root": rel(found[1]), "parts": list(found[2]), "chosen": found[3]}
+        out["parts"][rel(path)] = datasets.parts(path)
+    for key, path in (("first", split), ("second", datasets.join(split, "7fab2350-7eaf-3b7e-a39d-6937a4c1bede"))):
+        seq = datasets.open_sequence(path)
+        assert isinstance(seq, argoverse.ArgoverseSequence)
+        classes = seq.dataset_classes()
+        resolve = datasets.resolver(classes)
+        info = {"path": key, "dataset": seq.dataset, "title": seq.title, "layout": seq.layout, "names": seq.names,
+                "work_folder": rel(seq.work_folder), "label_path": rel(seq.label_path(0)), "box_path": rel(seq.box_path(0)),
+                "pose_source": seq.pose_source, "poses": np.asarray(seq.poses).tolist(),
+                "globals": [np.asarray(g).tolist() for g in seq.globals], "dataset_classes": classes.dumps()}
+        info["boxes"] = [seq.ground_truth(i, resolve) for i in range(len(seq))]
+        info["points"] = []
+        for i in range(len(seq)):
+            xyz, table = seq.load(i)
+            info["points"].append({name: table[name].astype(float).tolist() for name in table.dtype.names})
+            assert np.array_equal(xyz, np.column_stack([table[a] for a in "xyz"]).astype(np.float64))
+        info["labels"] = [[a.tolist() for a in seq.labels(i)] for i in range(len(seq))]
+        info["classes_after"] = classes.dumps()
+        out["sequences"][key] = info
+    with open(os.path.join(ARGOVERSE, "expected.json"), "w") as f:
+        json.dump(out, f, indent=1)
+    print(f"Argoverse 2 and feather files -> {ARGOVERSE}")
+
+
+if __name__ == "__main__":
+    make_argoverse()
+
+
+# ---- LAS and LAZ (tests/golden/las): files laspy writes in every point format, what the Python version reads from
+# them, and what it writes from them and from other tables. Needs laspy with lazrs, as the Python version does.
+
+LAS = os.path.join(os.path.dirname(ROOT), "las")
+
+
+def _las_values(las, random, count):
+    """Random values within what each field of the point format can hold."""
+    six = las.point_format.id >= 6
+    limits = {"return_number": 15 if six else 7, "number_of_returns": 15 if six else 7, "classification": 255 if six else 31,
+              "scanner_channel": 3}
+    for name in las.point_format.dimension_names:
+        if name in ("X", "Y", "Z") or name in las.point_format.extra_dimension_names:
+            continue
+        kind = np.asarray(las[name]).dtype
+        if name in limits:
+            values = random.integers(1 if "return" in name else 0, limits[name] + 1, count)
+        elif name in ("synthetic", "key_point", "withheld", "overlap", "scan_direction_flag", "edge_of_flight_line"):
+            values = random.integers(0, 2, count)
+        elif name == "scan_angle_rank":
+            values = random.integers(-90, 91, count)
+        elif name == "scan_angle":
+            values = random.integers(-30000, 30001, count)
+        elif kind.kind == "f":
+            values = random.normal(0, 1000, count)
+        else:
+            info = np.iinfo(kind)
+            values = random.integers(info.min, min(info.max, 2 ** 40) + 1, count, dtype=np.int64)
+        las[name] = np.asarray(values).astype(kind)
+
+
+def make_las_inputs(folder):
+    import laspy
+    random = np.random.default_rng(20261216)
+    count = 23
+    for fmt in range(11):
+        version = "1.2" if fmt < 4 else "1.3" if fmt < 6 else "1.4"
+        header = laspy.LasHeader(point_format=fmt, version=version)
+        header.scales = np.array([0.01, 0.01, 0.001] if fmt % 2 else [0.001, 0.002, 0.005])
+        header.offsets = np.array([1000.0, -2000.0, 50.0] if fmt % 2 else [0.0, 0.0, 0.0])
+        las = laspy.LasData(header)
+        las.x = random.uniform(-100, 100, count) + header.offsets[0]
+        las.y = random.uniform(-100, 100, count) + header.offsets[1]
+        las.z = random.uniform(-10, 30, count) + header.offsets[2]
+        _las_values(las, random, count)
+        las.write(os.path.join(folder, f"f{fmt}.las"))
+        if fmt in (1, 3, 6, 7, 8):
+            las.write(os.path.join(folder, f"f{fmt}.laz"))
+    # extra bytes: plain, scaled, an array (skipped by the Python version) and a 1.2 file with them
+    for version, fmt, name in (("1.4", 6, "extra"), ("1.2", 3, "extra12")):
+        header = laspy.LasHeader(point_format=fmt, version=version)
+        header.scales, header.offsets = np.array([0.001] * 3), np.array([10.0, 20.0, 0.0])
+        header.add_extra_dims([laspy.ExtraBytesParams(name="label", type=np.uint16),
+                               laspy.ExtraBytesParams(name="instance", type=np.uint32),
+                               laspy.ExtraBytesParams(name="ring", type=np.float32),
+                               laspy.ExtraBytesParams(name="big", type=np.int64),
+                               laspy.ExtraBytesParams(name="height", type=np.int16, scales=np.array([0.01]), offsets=np.array([1.5])),
+                               laspy.ExtraBytesParams(name="normal", type="3f4")])
+        las = laspy.LasData(header)
+        las.x = random.uniform(0, 30, count) + 10
+        las.y = random.uniform(0, 30, count) + 20
+        las.z = random.uniform(-3, 3, count)
+        _las_values(las, random, count)
+        las.label = random.integers(0, 300, count).astype(np.uint16)
+        las.instance = random.integers(0, 10 ** 6, count).astype(np.uint32)
+        las.ring = random.normal(0, 5, count).astype(np.float32)
+        las.big = random.integers(-2 ** 50, 2 ** 50, count, dtype=np.int64)
+        las.height = random.uniform(-50, 50, count)
+        las.normal = random.normal(0, 1, (count, 3)).astype(np.float32)
+        las.write(os.path.join(folder, name + ".las"))
+        if version == "1.4":
+            las.write(os.path.join(folder, name + ".laz"))
+    empty = laspy.LasData(laspy.LasHeader(point_format=3, version="1.2"))
+    empty.write(os.path.join(folder, "empty.las"))
+    with open(os.path.join(folder, "short.las"), "wb") as f:  # cut inside its points
+        f.write(open(os.path.join(folder, "f3.las"), "rb").read()[:400])
+
+
+def make_las():
+    shutil.rmtree(LAS, ignore_errors=True)
+    inputs, outputs = os.path.join(LAS, "inputs"), os.path.join(LAS, "outputs")
+    os.makedirs(inputs)
+    os.makedirs(outputs)
+    make_las_inputs(inputs)
+    expected = {"clouds": {}, "made": {}}
+    for name in sorted(os.listdir(inputs)):
+        path = os.path.join(inputs, name)
+        try:
+            xyz, table, info = describe(path)
+        except Exception as error:  # noqa: BLE001 - recorded so C++ must fail too
+            expected["clouds"][name] = {"error": f"{type(error).__name__}: {error}"}
+            continue
+        info["las"] = (table.dtype.metadata or {}).get("las")
+        info["outputs"] = {}
+        for ext in (".las", ".laz", ".pcd"):
+            if ext == ".laz" and name not in ("f3.las", "f7.las", "extra.las", "f8.laz"):
+                continue
+            target = os.path.join(outputs, name.replace(".", "_") + ext)
+            formats.save_cloud(target, xyz, table)
+            info["outputs"][ext] = os.path.basename(target)
+        expected["clouds"][name] = info
+    # tables from other formats: a labeled PCD-like table, and bare coordinates
+    count = 17
+    dtype = np.dtype([("x", "<f4"), ("y", "<f4"), ("z", "<f4"), ("intensity", "<f4"), ("label", "<u2"), ("instance", "<u4"),
+                      ("ring", "<u2"), ("time", "<f8"), ("normal", "<f4", (3,))])
+    table = np.zeros(count, dtype)
+    table["x"], table["y"] = rng.uniform(-30, 30, count), rng.uniform(100, 160, count)
+    table["z"] = rng.uniform(-2, 5, count)
+    table["intensity"] = rng.integers(0, 4000, count)
+    table["label"] = rng.integers(0, 400, count)
+    table["instance"] = rng.integers(0, 50, count)
+    table["ring"] = rng.integers(0, 64, count)
+    table["time"] = rng.uniform(0, 1e5, count)
+    table["normal"] = rng.normal(0, 1, (count, 3))
+    xyz = np.column_stack([table[a] for a in "xyz"]).astype(np.float64)
+    for name, data, (xyz_, table_) in (("labeled", "las", (xyz, table)), ("labeled", "laz", (xyz, table)),
+                                       ("bare", "las", (xyz * 3.0, None))):
+        target = os.path.join(outputs, f"{name}.{data}")
+        formats.save_cloud(target, xyz_, table_)
+        expected["made"][f"{name}.{data}"] = {"xyz": xyz_.tolist(),
+                                              "fields": None if table_ is None else [[n, table_.dtype[n].base.str[1:], int(np.prod(table_.dtype[n].shape)) or 1] for n in table_.dtype.names],
+                                              "rows": None if table_ is None else [[float(v) for n in table_.dtype.names for v in np.ravel(row[n])] for row in table_]}
+    with open(os.path.join(LAS, "expected.json"), "w") as f:
+        json.dump(expected, f, indent=1)
+    print(f"{len(expected['clouds'])} LAS/LAZ files -> {LAS}")
+
+
+if __name__ == "__main__":
+    make_las()
+
+
+# ---- .npz point archives (tests/golden/npz): which array is taken, and what saving one writes
+
+NPZ = os.path.join(os.path.dirname(ROOT), "npz")
+
+
+def make_npz():
+    shutil.rmtree(NPZ, ignore_errors=True)
+    os.makedirs(NPZ)
+    random = np.random.default_rng(20261217)
+    cases = {"points.npz": {"points": random.normal(0, 9, (11, 3)).astype(np.float32)},
+             "wide.npz": {"other": np.zeros(2), "xyz": random.normal(0, 9, (7, 4))},
+             "centers.npz": {"resolution": np.float64(0.1), "centers": random.normal(0, 9, (5, 3))},
+             "first.npz": {"zeta": random.normal(0, 9, (4, 3)), "alpha": np.ones((2, 3))},
+             "flat.npz": {"points": np.arange(12, dtype=np.int32)},
+             "narrow.npz": {"points": np.ones((6, 2))},
+             "empty.npz": {}}
+    out = {}
+    for name, arrays in cases.items():
+        path = os.path.join(NPZ, name)
+        np.savez_compressed(path, **arrays)
+        try:
+            xyz, table, info = describe(path)
+        except Exception as error:  # noqa: BLE001 - recorded so C++ must fail too
+            out[name] = {"error": f"{type(error).__name__}: {error}"}
+            continue
+        target = os.path.join(NPZ, "saved_" + name)
+        formats.save_cloud(target, xyz, table)
+        info["saved"] = os.path.basename(target)
+        out[name] = info
+    with open(os.path.join(NPZ, "expected.json"), "w") as f:
+        json.dump(out, f, indent=1)
+    print(f"{len(out)} .npz point archives -> {NPZ}")
+
+
+if __name__ == "__main__":
+    make_npz()
+
+
+# ---- "Export boxes…" (label_tools.export_boxes) on the KITTI tracking golden: the boxes of the frames shown, carried
+# by their poses, rounded as Python rounds them (tests/golden/box_export)
+
+BOX_EXPORT = os.path.join(os.path.dirname(ROOT), "box_export")
+
+
+def make_box_export():
+    from mapbarber import boxes as box_labels, datasets
+    shutil.rmtree(BOX_EXPORT, ignore_errors=True)
+    os.makedirs(BOX_EXPORT)
+    path = datasets.join(os.path.join(DATASETS, "kitti_tracking", "training"), "0000")
+    seq = datasets.open_sequence(path)
+    classes = seq.dataset_classes()
+    resolve = datasets.resolver(classes)
+    rows_world = []
+    for index in range(len(seq)):
+        pose = seq.poses[index] if seq.poses is not None else np.eye(4)
+        rows_world += [box_labels.moved(box, pose) for box in seq.ground_truth(index, resolve)]
+    rows = [{"class": box["class"], "name": classes.name(box["class"]), "instance": box.get("instance", 0),
+             "center": [round(float(v), 6) for v in box["center"]], "size": [round(float(v), 6) for v in box["size"]],
+             "yaw": round(float(box["yaw"]), 6), "points": box.get("points", 0)} for box in rows_world]
+    with open(os.path.join(BOX_EXPORT, "kitti_tracking_0000.boxes.json"), "w", encoding="utf-8") as f:
+        json.dump({"boxes": rows}, f, indent=1, ensure_ascii=False)
+    print(f"{len(rows)} exported boxes -> {BOX_EXPORT}")
+
+
+if __name__ == "__main__":
+    make_box_export()
+
+
+# ---- the command line without a window (tests/golden/cli): what `python -m mapbarber` prints and writes for a list
+# of calls on the other goldens. Paths in what is printed are shortened to <golden> and <out>. Of the files written only
+# their MD5 sums are kept (the arrays' own bytes for .npz, whose packing is up to zlib): the C++ files must have the same.
+
+CLI = os.path.join(os.path.dirname(ROOT), "cli")
+
+
+def make_cli():
+    import subprocess
+    from mapbarber import __main__ as command, datasets
+    golden = os.path.dirname(ROOT)
+    shutil.rmtree(CLI, ignore_errors=True)
+    out_folder = os.path.join(CLI, "outputs")
+    os.makedirs(out_folder)
+    # a cloud on a regular grid (its spacing is found), with strays for the outlier filter
+    side = np.arange(0, 2.0, 0.25)
+    lattice = np.array([[x, y, z] for x in side for y in side for z in (0.0, 0.25)])
+    strays = np.array([[30.0, 30.0, 30.0], [-25.0, 4.0, 9.0], [np.nan, 0.0, 0.0]])
+    with open(os.path.join(CLI, "lattice.xyz"), "w") as f:
+        np.savetxt(f, np.vstack([lattice, strays]), fmt="%.6f")
+    from mapbarber.voxels import voxelize
+    formats.save_voxels(os.path.join(CLI, "archive.npz"), voxelize(lattice, 0.25), 0.25)  # a voxel archive
+    inputs = {"pcd": "formats/inputs/organized.pcd", "ply": "formats/inputs/faces.ply", "xyz": "formats/inputs/plain.xyz",
+              "bin": "formats/inputs/scan.bin", "las": "las/inputs/extra.las", "npz": "npz/wide.npz",
+              "bt": "octree/inputs/office_octomap_with_free.bt", "ot": "octree/inputs/office_color.ot", "room": "octree/inputs/room.bt",
+              "archive": "cli/archive.npz", "arrays": "voxels/arrays.npz", "grid": "grids/inputs/office.yaml", "pgm": "grids/inputs/raw.pgm",
+              "street": "tracking/street", "tracking": "datasets/kitti_tracking/training::0000", "av2": "argoverse/av2/val",
+              "lattice": "cli/lattice.xyz", "broken": "octree/inputs/broken_truncated.bt", "missing": "cli/nothing.pcd"}
+    calls = [[key, "--info"] for key in inputs if key != "av2"]
+    calls += [["bt", "-o", "bt.ot"], ["bt", "-o", "bt_plain.npz"], ["bt", "-o", "bt.pcd"], ["ot", "-o", "ot.bt"], ["ot", "-o", "ot.xyz"],
+              ["room", "-o", "room_clean.bt", "--remove-islands", "3"], ["room", "--info", "-o", "room.yaml", "--z-band", "1.5", "0.2"],
+              ["room", "-o", "room_free.pgm", "--empty-free"], ["archive", "-o", "archive.bt"], ["archive", "-o", "archive_again.npz"],
+              ["archive", "-o", "archive.xyz"], ["archive", "-o", "archive.yaml", "--z-band", "0", "0.2"], ["arrays", "-o", "arrays.bt"],
+              ["pcd", "-o", "pcd.ply"], ["pcd", "-o", "pcd.npy"], ["ply", "-o", "ply.pcd"], ["las", "-o", "las.pcd"],
+              ["lattice", "-o", "lattice.bt"], ["lattice", "-o", "lattice_coarse.bt", "-r", "0.5"],
+              ["lattice", "-o", "lattice_clean.pcd", "--remove-outliers", "8", "2.0"], ["lattice", "-o", "lattice.yaml"],
+              ["xyz", "-o", "xyz.npz"], ["grid", "-o", "grid_clean.yaml", "--clear-speckles", "4"], ["grid", "-o", "grid.bt", "--wall-height", "0.5"],
+              ["grid", "-o", "grid.pgm"], ["pgm", "-o", "pgm.pcd"], ["grid", "-o", "grid.npz"],
+              ["street", "-o", "street.pcd"], ["pcd", "-o", "pcd.docx"], ["pcd", "--remove-outliers", "8", "2.0"], ["pcd", "ply", "--info"],
+              ["broken", "-o", "broken.bt"], ["--version"]]
+    try:  # Argoverse 2 needs pyarrow, which the Python version asks for only then
+        import pyarrow  # noqa: F401
+        calls.insert(0, ["av2", "--info"])
+    except ImportError:
+        pass
+    short = lambda text: text.replace(out_folder, "<out>").replace(golden, "<golden>")
+    results, seen = [], set()
+    for call in calls:
+        arguments, written = [], None
+        for k, word in enumerate(call):
+            if word in inputs:
+                word = datasets.join(os.path.join(golden, inputs[word].split("::")[0]), inputs[word].split("::")[1]) if "::" in inputs[word] else os.path.join(golden, inputs[word])
+            elif k and call[k - 1] == "-o":
+                written = word
+                word = os.path.join(out_folder, word)
+            arguments.append(word)
+        done = subprocess.run([sys.executable, "-m", "mapbarber"] + arguments, capture_output=True, text=True,
+                              env=dict(os.environ, PYTHONPATH=os.pathsep.join(sys.path)))
+        stderr = short(done.stderr)
+        if done.returncode == 2:  # argparse: its usage text is not copied, the reason is
+            stderr = stderr.strip().splitlines()[-1].split(": error: ", 1)[-1]
+        files = {}
+        for name in sorted(os.listdir(out_folder)):
+            if not written or os.path.splitext(name)[0] != os.path.splitext(written)[0] or name in seen:
+                continue
+            seen.add(name)
+            path = os.path.join(out_folder, name)
+            if name.endswith(".npz"):
+                with np.load(path) as archive:
+                    files[name] = {key: [str(archive[key].dtype), list(archive[key].shape), hashlib.md5(np.ascontiguousarray(archive[key]).tobytes()).hexdigest()]
+                                   for key in archive.files}
+            else:
+                with open(path, "rb") as f:
+                    files[name] = hashlib.md5(f.read()).hexdigest()
+        results.append({"call": call, "code": done.returncode, "stdout": short(done.stdout), "stderr": stderr, "files": files})
+    shutil.rmtree(out_folder)
+    with open(os.path.join(CLI, "expected.json"), "w") as f:
+        json.dump({"inputs": inputs, "calls": results, "version": command.__version__}, f, indent=1)
+    print(f"{len(results)} command lines -> {CLI}")
+
+
+if __name__ == "__main__":
+    make_cli()

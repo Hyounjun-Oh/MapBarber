@@ -103,7 +103,7 @@ TimelineBar::TimelineBar(QWidget* parent) : QFrame(parent) {
     anchor_label_ = new QLabel(this);
     anchor_ = new QComboBox(this);
     anchor_->setFocusPolicy(Qt::NoFocus);
-    anchor_->addItems({"world", "lidar"});
+    anchor_->addItems({"world", "lidar", "object"});
     row->addWidget(back_), row->addWidget(slider_, 1), row->addWidget(forward_), row->addWidget(caption_), row->addWidget(anchor_label_), row->addWidget(anchor_);
     connect(back_, &QToolButton::clicked, this, [this] { emit stepped(-1, false); });
     connect(forward_, &QToolButton::clicked, this, [this] { emit stepped(1, false); });
@@ -117,7 +117,7 @@ void TimelineBar::set_texts(const Translator& tr) {
     slider_->setToolTip(tr("timeline_tip"));
     anchor_label_->setText(tr("anchor")), anchor_->setToolTip(tr("anchor_tip"));
     const QSignalBlocker quiet(anchor_);
-    anchor_->setItemText(0, tr("anchor_world")), anchor_->setItemText(1, tr("anchor_lidar"));
+    anchor_->setItemText(0, tr("anchor_world")), anchor_->setItemText(1, tr("anchor_lidar")), anchor_->setItemText(2, tr("anchor_object"));
 }
 
 void TimelineBar::show_range(const Translator& tr, const QStringList& names, int first, int last) {

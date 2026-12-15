@@ -188,7 +188,7 @@ NpyArray read_npz(const fs::path& path, std::string_view name, memory::Category 
     return parse_npy(bytes.span(), path.string() + "/" + std::string(name), category);
 }
 
-void write_npz_compressed(const fs::path& path, const std::vector<NpzArray>& arrays) {
+void write_npz_compressed(std::ostream& out, const std::vector<NpzArray>& arrays) {
     std::vector<memory::Buffer<std::byte>> files;  // header and values of each array in one booked buffer
     std::vector<ZipEntry> entries;
     for (const auto& array : arrays) {
@@ -203,7 +203,11 @@ void write_npz_compressed(const fs::path& path, const std::vector<NpzArray>& arr
         files.push_back(std::move(bytes));
         entries.push_back({array.name + ".npy", files.back().span()});
     }
-    write_replacing(path, [&](std::ostream& out) { write_zip_deflated(out, entries); });
+    write_zip_deflated(out, entries);
+}
+
+void write_npz_compressed(const fs::path& path, const std::vector<NpzArray>& arrays) {
+    write_replacing(path, [&](std::ostream& out) { write_npz_compressed(out, arrays); });
 }
 
 void write_npz_compressed(const fs::path& path, const std::string& name, std::span<const std::size_t> shape, Scalar type,

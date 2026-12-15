@@ -2,6 +2,11 @@
 // this face only; points, voxels and grids each have their own (cloud_page, voxel_page, grid_page).
 #pragma once
 
+#include <QStandardPaths>
+#include <QRegularExpression>
+#include <QFileInfo>
+#include <QDir>
+#include <QCryptographicHash>
 #include <QAction>
 #include <QKeySequence>
 #include <QWidget>
@@ -34,6 +39,9 @@ struct Host {
     // Runs `work` beside the window, with a waiting dialog when it takes longer than a moment. False: it threw.
     std::function<bool(const QString& title, const std::function<void(const Report&)>& work, const char* failure)> busy;
     std::function<bool()> is_busy;                                                      // such work is changing documents: do not read them now
+    // The same with a Cancel button: `stopped` turns true when it was pressed; the work decides when to look.
+    std::function<bool(const QString& title, const std::function<void(const Report&)>& work, const char* failure)> busy_cancellable;
+    std::function<bool()> stopped;
     std::function<void()> changed;                                                      // title, buttons, tools or status of the page
     std::function<void()> drew;                                                         // a picture: numbers in the status bar may be old
     std::function<bool(const char* title, const QString& text)> ask;                    // yes or no
@@ -42,7 +50,30 @@ struct Host {
     std::function<void(std::unique_ptr<session::VoxelEditor>, std::shared_ptr<VoxelOrigin>)> show_voxels;  // in a new tab
     std::function<void(std::unique_ptr<maps::GridMap>)> show_grid;
     std::function<void(Page*)> bring_up;                                                // makes a tab the current one
+    // Before a file is written over: a copy beside it (file.bak_YYYYMMDD_HHMMSS) when the user keeps backups. Returns
+    // what to add to the status line, or nothing.
+    std::function<QString(const QString& path)> backup;
+    std::function<QString()> directory;                                                 // where file dialogs start
+    std::function<void(const QString& path)> remember;                                  // a file was opened or saved there
 };
+
+// Where the safety copy of a document's unsaved changes is kept: a folder named after its path, in the cache.
+inline QString recovery_folder_of(const QString& path) {
+    if (path.isEmpty()) return {};
+    const auto hash = QCryptographicHash::hash(QFileInfo(path).absoluteFilePath().toUtf8(), QCryptographicHash::Sha1).toHex();
+    return QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/recovery/" + QString::fromLatin1(hash);
+}
+// Removes such a folder, and nothing that does not look exactly like one.
+inline void remove_recovery_folder(const QString& path) {
+    if (path.isEmpty()) return;
+    const QFileInfo folder(path);
+    static const QRegularExpression hash("^[0-9a-f]{40}$");
+    if (!folder.isAbsolute() || folder.dir().dirName() != "recovery" || !hash.match(folder.fileName()).hasMatch() || folder.isSymLink()) {
+        qWarning("not a recovery folder, left alone: %s", qUtf8Printable(path));
+        return;
+    }
+    if (folder.isDir()) QDir(path).removeRecursively();
+}
 
 struct ToolInfo {
     Tool tool;

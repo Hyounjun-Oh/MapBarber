@@ -11,6 +11,32 @@
         <file alias="fonts/jp.otf">../../share/fonts/NotoSansCJKjp-interface.otf</file>
         <file alias="fonts/sc.otf">../../share/fonts/NotoSansCJKsc-interface.otf</file>
         <file alias="icon.png">../../share/icons/mapbarber.png</file>
+        <file alias="icons/button_export_boxes.png">../../share/icons/button_export_boxes.png</file>
+
+        <file alias="icons/button_frames_show.png">../../share/icons/button_frames_show.png</file>
+
+        <file alias="icons/button_labels_save.png">../../share/icons/button_labels_save.png</file>
+
+        <file alias="icons/button_list_save.png">../../share/icons/button_list_save.png</file>
+
+        <file alias="icons/button_poses.png">../../share/icons/button_poses.png</file>
+
+        <file alias="icons/button_poses_off.png">../../share/icons/button_poses_off.png</file>
+
+        <file alias="icons/button_solo.png">../../share/icons/button_solo.png</file>
+
+        <file alias="icons/kind_cloud.png">../../share/icons/kind_cloud.png</file>
+
+        <file alias="icons/kind_grid.png">../../share/icons/kind_grid.png</file>
+
+        <file alias="icons/kind_voxel.png">../../share/icons/kind_voxel.png</file>
+
+        <file alias="icons/lock.png">../../share/icons/lock.png</file>
+
+
+        <file alias="icons/shield.png">../../share/icons/shield.png</file>
+
+
         <file alias="icons/bbox.png">../../share/icons/bbox.png</file>
         <file alias="icons/box.png">../../share/icons/box.png</file>
         <file alias="icons/brush.png">../../share/icons/brush.png</file>

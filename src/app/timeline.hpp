@@ -51,7 +51,9 @@ public:
     void set_texts(const Translator& tr);
     void show_range(const Translator& tr, const QStringList& names, int first, int last);
     FrameRange& slider() noexcept { return *slider_; }
-    bool follows_sensor() const { return anchor_->currentIndex() == 1; }
+    enum class Anchor { World, Lidar, Object };  // what stays put while the frames change
+    Anchor anchor() const { return static_cast<Anchor>(std::max(anchor_->currentIndex(), 0)); }
+    bool follows_sensor() const { return anchor() == Anchor::Lidar; }
 
 signals:
     void stepped(int direction, bool whole);

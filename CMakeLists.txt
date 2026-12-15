@@ -50,6 +50,11 @@ add_library(mapbarber_core
     src/core/src/zip.cpp
     src/core/src/boxes.cpp
     src/core/src/nuscenes.cpp
+    src/core/src/feather.cpp
+    src/core/src/las.cpp
+    src/core/src/commandline.cpp
+    src/core/src/laz.cpp
+    src/core/src/argoverse.cpp
     src/core/src/tracking.cpp
     src/core/src/auto_boxes.cpp
     src/core/src/camera.cpp
@@ -67,7 +72,45 @@ find_package(OpenMP REQUIRED COMPONENTS CXX)
 target_link_libraries(mapbarber_core PRIVATE OpenMP::OpenMP_CXX)
 find_package(ZLIB REQUIRED)
 target_link_libraries(mapbarber_core PRIVATE ZLIB::ZLIB)
+# LZ4 and zstd unpack compressed feather files (Argoverse 2).
+find_path(LZ4_INCLUDE_DIR lz4frame.h)
+find_library(LZ4_LIBRARY NAMES lz4 liblz4)
+find_path(ZSTD_INCLUDE_DIR zstd.h)
+find_library(ZSTD_LIBRARY NAMES zstd libzstd)
+if(NOT LZ4_INCLUDE_DIR OR NOT LZ4_LIBRARY OR NOT ZSTD_INCLUDE_DIR OR NOT ZSTD_LIBRARY)
+    message(FATAL_ERROR "LZ4 and zstd are needed (Ubuntu: liblz4-dev libzstd-dev)")
+endif()
+target_include_directories(mapbarber_core SYSTEM PRIVATE ${LZ4_INCLUDE_DIR} ${ZSTD_INCLUDE_DIR})
+target_link_libraries(mapbarber_core PRIVATE ${LZ4_LIBRARY} ${ZSTD_LIBRARY})
+# LASzip reads and writes LAZ; without it LAS still works and LAZ files are refused with a reason.
+find_path(LASZIP_INCLUDE_DIR laszip/laszip_api.h)
+find_library(LASZIP_LIBRARY NAMES laszip)
+if(LASZIP_INCLUDE_DIR AND LASZIP_LIBRARY)
+    # Tried before it is relied on: an optional library must never be what stops the build. Newer LASzip headers
+    # include each other without the folder's name, so the folder itself is searched too.
+    include(CheckCXXSourceCompiles)
+    set(CMAKE_REQUIRED_INCLUDES ${LASZIP_INCLUDE_DIR} ${LASZIP_INCLUDE_DIR}/laszip)
+    set(CMAKE_REQUIRED_LIBRARIES ${LASZIP_LIBRARY})
+    check_cxx_source_compiles("#include <sstream>
+#include <laszip/laszip_api.h>
+int main() { laszip_POINTER p = nullptr; std::ostringstream out; return laszip_create(&p) + laszip_open_writer_stream(p, out, 1, 0) + laszip_read_point(p); }" MAPBARBER_LASZIP_WORKS)
+    unset(CMAKE_REQUIRED_INCLUDES)
+    unset(CMAKE_REQUIRED_LIBRARIES)
+endif()
+if(MAPBARBER_LASZIP_WORKS)
+    message(STATUS "LAZ files: LASzip ${LASZIP_LIBRARY}")
+    target_compile_definitions(mapbarber_core PRIVATE MAPBARBER_LASZIP=1)
+    target_include_directories(mapbarber_core SYSTEM PRIVATE ${LASZIP_INCLUDE_DIR} ${LASZIP_INCLUDE_DIR}/laszip)
+    target_link_libraries(mapbarber_core PRIVATE ${LASZIP_LIBRARY})
+elseif(LASZIP_INCLUDE_DIR AND LASZIP_LIBRARY)
+    message(STATUS "LAZ files: LASzip not found in a form that can be used (${LASZIP_LIBRARY}), so .laz files cannot be opened")
+else()
+    message(STATUS "LAZ files: LASzip not found, so .laz files cannot be opened (Ubuntu: liblaszip-dev)")
+endif()
 
+add_executable(mapbarber-cli tools/mapbarber_cli.cpp)
+target_link_libraries(mapbarber-cli PRIVATE mapbarber_core)
+target_compile_definitions(mapbarber-cli PRIVATE MAPBARBER_VERSION="${PROJECT_VERSION}")
 add_executable(sequence_memory tools/sequence_memory.cpp)
 target_link_libraries(sequence_memory PRIVATE mapbarber_core)
 add_executable(sequence_info tools/sequence_info.cpp)
@@ -84,7 +127,7 @@ if(MAPBARBER_TESTS)
     find_package(octomap REQUIRED)  # to check our files with the real library
     include(CTest)
     include(Catch)
-    add_executable(mapbarber_tests tests/test_memory.cpp tests/test_formats.cpp tests/test_frames.cpp tests/test_octree.cpp tests/test_labels.cpp tests/test_algo.cpp tests/test_datasets.cpp tests/test_nuscenes.cpp tests/test_tracking.cpp tests/test_view.cpp tests/test_editing.cpp tests/test_voxels.cpp tests/test_points.cpp tests/test_grids.cpp)
+    add_executable(mapbarber_tests tests/test_memory.cpp tests/test_formats.cpp tests/test_frames.cpp tests/test_octree.cpp tests/test_labels.cpp tests/test_algo.cpp tests/test_datasets.cpp tests/test_nuscenes.cpp tests/test_tracking.cpp tests/test_view.cpp tests/test_editing.cpp tests/test_voxels.cpp tests/test_points.cpp tests/test_grids.cpp tests/test_argoverse.cpp tests/test_las.cpp tests/test_cli.cpp)
     target_link_libraries(mapbarber_tests PRIVATE mapbarber_core octomap Catch2::Catch2WithMain nlohmann_json::nlohmann_json)
     target_compile_definitions(mapbarber_tests PRIVATE MAPBARBER_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden")
     catch_discover_tests(mapbarber_tests)
@@ -106,6 +149,7 @@ if(MAPBARBER_APP)
             src/app/render/scene_renderer.cpp)
         set_target_properties(mapbarber_app PROPERTIES AUTOMOC ON)
         target_include_directories(mapbarber_app PUBLIC src/app)
+        target_compile_definitions(mapbarber_app PRIVATE MAPBARBER_VERSION="${PROJECT_VERSION}")
         target_link_libraries(mapbarber_app PUBLIC mapbarber_core Qt6::Widgets Qt6::OpenGL Qt6::OpenGLWidgets Qt6::Concurrent)
         if(OpenMP_CXX_FOUND)
             target_link_libraries(mapbarber_app PRIVATE OpenMP::OpenMP_CXX)
@@ -113,6 +157,7 @@ if(MAPBARBER_APP)
         add_executable(mapbarber src/app/main.cpp src/app/resources.qrc)
         set_target_properties(mapbarber PROPERTIES AUTORCC ON)
         target_link_libraries(mapbarber PRIVATE mapbarber_app)
+        target_compile_definitions(mapbarber PRIVATE MAPBARBER_VERSION="${PROJECT_VERSION}")
         if(MAPBARBER_TESTS)
             find_package(Qt6 6.2 REQUIRED COMPONENTS Test)
             add_executable(mapbarber_app_tests tests/test_app.cpp src/app/resources.qrc)

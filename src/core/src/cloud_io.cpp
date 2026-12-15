@@ -1,4 +1,6 @@
 #include "mapbarber/io/cloud_io.hpp"
+#include "mapbarber/io/las.hpp"
+#include "mapbarber/io/zip.hpp"
 
 #include <algorithm>
 #include <array>
@@ -338,8 +340,8 @@ RecordTable read_bin(const fs::path& path) {
     return table;
 }
 
-RecordTable read_npy_points(const fs::path& path) {
-    auto array = read_npy(path, memory::Category::Points);
+// formats._array_points: the last axis is what each point has, x y z and perhaps more.
+RecordTable array_points(NpyArray array) {
     const std::size_t columns = array.shape.size() > 1 ? array.shape.back() : 3;
     if (columns < 3 || columns > 64) fail("the .npy array does not hold rows of x y z");
     if (columns > 3) {  // x y z and more, such as N x 4 with an intensity: taking it for rows of three would mix them up
@@ -351,6 +353,22 @@ RecordTable read_npy_points(const fs::path& path) {
     RecordTable table = coordinates_only(array.count() / 3);
     for (std::size_t i = 0; i < array.count(); ++i) table.set(i / 3, table.fields()[i % 3], array.value(i));
     return table;
+}
+
+RecordTable read_npy_points(const fs::path& path) { return array_points(read_npy(path, memory::Category::Points)); }
+
+// The archive's centers, points or xyz array, else its first.
+RecordTable read_npz_points(const fs::path& path) {
+    const auto names = zip_names(path);
+    std::string chosen;
+    for (const char* name : {"centers.npy", "points.npy", "xyz.npy"})
+        if (chosen.empty() && std::find(names.begin(), names.end(), name) != names.end()) chosen = name;
+    if (chosen.empty()) {
+        if (names.empty()) fail("the .npz archive holds no arrays: " + path.string());
+        chosen = names.front();
+    }
+    if (!chosen.ends_with(".npy")) fail("the .npz archive holds something other than arrays: " + path.string());
+    return array_points(read_npz(path, chosen.substr(0, chosen.size() - 4), memory::Category::Points));
 }
 
 // ---- writing
@@ -416,11 +434,18 @@ void write_bin(std::ostream& out, const RecordTable& table) {
     }
 }
 
-void write_npy(std::ostream& out, const RecordTable& table) {
+memory::Buffer<double> xyz_values(const RecordTable& table) {
     auto values = memory::Buffer<double>::uninitialized(table.size() * 3, memory::Category::Scratch);
     for (std::size_t r = 0; r < table.size(); ++r)
         for (int axis = 0; axis < 3; ++axis) values[3 * r + axis] = table.coordinate(r, axis);
-    write_npy_xyz(out, table.size(), values.data());
+    return values;
+}
+
+void write_npy(std::ostream& out, const RecordTable& table) { write_npy_xyz(out, table.size(), xyz_values(table).data()); }
+
+void write_npz(std::ostream& out, const RecordTable& table) {  // numpy.savez_compressed(f, points=xyz)
+    const auto values = xyz_values(table);
+    write_npz_compressed(out, {{"points", {table.size(), 3}, Scalar::F8, values.data()}});
 }
 
 }  // namespace
@@ -467,8 +492,8 @@ RecordTable read_cloud(const fs::path& path) {
         case Format::Xyz: table = read_xyz(path); break;
         case Format::Bin: table = read_bin(path); break;
         case Format::Npy: table = read_npy_points(path); break;
-        case Format::Npz: fail(".npz point archives are not supported by the C++ port yet: " + path.string());
-        case Format::Las: fail("LAS / LAZ files are not supported by the C++ port yet: " + path.string());
+        case Format::Npz: table = read_npz_points(path); break;
+        case Format::Las: table = read_las(path); break;
         default: fail("not a point file: " + path.string());
     }
     for (std::size_t r = 0; r < table.size(); ++r)
@@ -484,6 +509,10 @@ std::pair<std::vector<std::string>, std::vector<std::string>> cloud_fields(const
     auto has = [&](std::string_view name) { return table.has(name); };
     switch (format) {
         case Format::Pcd: return {names, {}};
+        case Format::Las:
+            for (const auto& field : table.fields())
+                if (field.count == 1) fits.push_back(field.name);
+            break;
         case Format::Bin:
             for (const char* name : {"x", "y", "z", "intensity"})
                 if (has(name)) fits.emplace_back(name);
@@ -520,6 +549,8 @@ void save_cloud(const fs::path& path, const RecordTable& table, Format format) {
             case Format::Xyz: write_text(out, table, csv); break;
             case Format::Bin: write_bin(out, table); break;
             case Format::Npy: write_npy(out, table); break;
+            case Format::Npz: write_npz(out, table); break;
+            case Format::Las: write_las(out, table, lower(path.extension().string()) == ".laz"); break;
             default: fail("saving " + std::string(format_name(format)) + " point files is not supported: " + path.string());
         }
     });

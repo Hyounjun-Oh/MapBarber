@@ -45,7 +45,7 @@ public:
     void drop_poses() noexcept { poses_.reset(), pose_source_.clear(); }
 
     // Where a frame's labels are kept: the dataset's labels/ folder for .bin scans, else beside the frame.
-    std::filesystem::path label_path(std::size_t index) const;
+    virtual std::filesystem::path label_path(std::size_t index) const;
     std::filesystem::path box_path(std::size_t index) const;
     std::filesystem::path class_file() const { return work_folder_ / "labels.yaml"; }
 

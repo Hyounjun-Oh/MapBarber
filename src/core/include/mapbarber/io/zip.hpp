@@ -36,6 +36,7 @@ struct NpzArray {
 };
 // numpy.savez_compressed(path, name=array, ...) for C-ordered arrays.
 void write_npz_compressed(const std::filesystem::path& path, const std::vector<NpzArray>& arrays);
+void write_npz_compressed(std::ostream& out, const std::vector<NpzArray>& arrays);
 // The same for one array.
 void write_npz_compressed(const std::filesystem::path& path, const std::string& name, std::span<const std::size_t> shape,
                           Scalar type, const void* values);

@@ -43,6 +43,7 @@ RecordTable RecordTable::clone() const {
     out.precise_ = precise_.clone();
     out.synthetic = synthetic;
     out.pcd = pcd;
+    out.las = las;
     out.ply_elements = ply_elements;
     out.index_axes();
     return out;
@@ -57,7 +58,7 @@ RecordTable RecordTable::take(std::span<const std::uint32_t> rows) const {
         out.precise_ = memory::Buffer<double>::uninitialized(3 * rows.size(), memory::Category::Points);
         for (std::size_t k = 0; k < rows.size(); ++k) std::copy_n(precise_.data() + 3 * std::size_t{rows[k]}, 3, out.precise_.data() + 3 * k);
     }
-    out.synthetic = synthetic, out.pcd = pcd, out.ply_elements = ply_elements;
+    out.synthetic = synthetic, out.pcd = pcd, out.las = las, out.ply_elements = ply_elements;
     out.index_axes();
     return out;
 }
@@ -81,7 +82,7 @@ RecordTable RecordTable::woven(const memory::BitSet& from_first, const RecordTab
         std::copy_n(from.record(at), out.record_size_, out.record(row));
         if (!out.precise_.empty()) std::copy_n(from.precise_.data() + 3 * at, 3, out.precise_.data() + 3 * row);
     }
-    out.synthetic = first.synthetic, out.pcd = first.pcd, out.ply_elements = first.ply_elements;
+    out.synthetic = first.synthetic, out.pcd = first.pcd, out.las = first.las, out.ply_elements = first.ply_elements;
     out.index_axes();
     return out;
 }
@@ -161,6 +162,7 @@ RecordTable with_labels(const RecordTable& source, std::span<const std::uint16_t
     if (!inst_field && !inst.empty() && any_object) fields.push_back({"instance", Scalar::U4});
     RecordTable out(fields, table.size(), memory::Category::Points);
     out.pcd = table.pcd;
+    out.las = table.las;
     out.ply_elements = table.ply_elements;
     for (std::size_t i = 0; i < table.size(); ++i) std::memcpy(out.record(i), table.record(i), table.record_size());
     if (table.has_precise_coordinates()) {
@@ -170,7 +172,13 @@ RecordTable with_labels(const RecordTable& source, std::span<const std::uint16_t
         out.keep_precise_coordinates(std::move(xyz));
     }
     std::tie(cls_field, inst_field) = label_fields(out);
-    for (std::size_t i = 0; i < out.size(); ++i) out.set(i, *cls_field, cls[i]);
+    if (cls_field->name == "classification" && cls_field->type != Scalar::F4 && cls_field->type != Scalar::F8) {
+        // LAS: a class the field cannot hold becomes 1, "unclassified", instead of wrapping around
+        const double top = cls_field->type == Scalar::U1 ? 255 : cls_field->type == Scalar::I1 ? 127 : cls_field->type == Scalar::I2 ? 32767 : 65535;
+        for (std::size_t i = 0; i < out.size(); ++i) out.set(i, *cls_field, cls[i] <= top ? cls[i] : 1);
+    } else {
+        for (std::size_t i = 0; i < out.size(); ++i) out.set(i, *cls_field, cls[i]);
+    }
     if (inst_field && !inst.empty())
         for (std::size_t i = 0; i < out.size(); ++i) out.set(i, *inst_field, inst[i]);
     return out;

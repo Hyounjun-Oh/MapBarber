@@ -82,6 +82,8 @@ public:
     const char* controls() const override { return "controls_cloud"; }
 
     void show_range(int first, int last);
+    // These frames on screen (label_tools.show_frames); more than kFramePointLimit points are asked about first.
+    bool show_frames(std::vector<std::size_t> wanted, bool ask_first = true);
     void set_colour(Colour colour);
     void set_active(std::uint16_t number);
     void track(int direction);
@@ -102,6 +104,16 @@ private:
     void refresh_statistics();
     void fill_colours();
     void fill_classes();
+    void fill_paint_frames();  // the frames shown, to label one of them only
+    void fill_frame_list();    // every frame, those shown chosen, those changed marked; and where the poses come from
+    std::set<std::size_t> listed_dirty_;
+    std::optional<Eigen::Matrix4d> anchor_pose() const;  // what the view is fixed to while frames change; none: the world
+    void anchor_changed();
+    std::optional<std::uint32_t> anchor_object_;          // the object the view follows (the box anchor)
+    void choose_poses();
+    void no_poses();
+    void reshow();
+    static constexpr std::size_t kFramePointLimit = 40'000'000;  // more than this on screen is asked about first
     void fill_boxes();
     void show_box_fields();
     void fill_marks();
@@ -129,6 +141,15 @@ private:
     void track_again();
     void next_area();
     void choose_export();
+    void solo_class();         // show only the active class, or everything again
+    void all_classes(int column);  // the eye or the lock of every class at once
+    void load_preset(int index);
+    void save_classes();
+    bool save_labels_only();
+    // What saving would leave out (to `path`, or nothing but suggestions), each thing asked once per document.
+    bool accept_losses(const QString& path);
+    std::set<std::pair<std::string, std::string>> accepted_losses_;
+    void export_boxes();
     void choose_labels();
     // Selects what a review tool finds, labeled or not: to look at, then to clear with Delete or to label anew.
     void review(const char* what, const std::function<session::Points(const Host::Report&)>& find);
@@ -147,9 +168,15 @@ private:
     Viewport* viewport_;
     TimelineBar* timeline_;
     Panel* panel_;
+    QFrame* bar_;  // what a label would be now, and whether labeled points are protected: always in sight
+    QPushButton* protect_;
     QLabel *active_, *radius_text_;
-    QDoubleSpinBox* radius_;
+    QDoubleSpinBox *radius_, *tolerance_;
     QCheckBox* front_only_;
+    QTimer brush_count_;  // points in the brush, a moment after the mouse stopped
+    std::optional<Eigen::Vector3d> hover_;
+    QString hover_text_;
+    std::size_t labeled_ = 0, total_points_ = 0;  // of the frames shown, for the status bar
     QWidgetAction* brush_;
     QTimer statistics_;
 

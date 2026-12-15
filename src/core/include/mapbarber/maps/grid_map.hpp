@@ -85,6 +85,10 @@ public:
     GreyImage image() const;
     // Both files, named after `path` (.yaml: the picture becomes a .pgm); replaced only when both were written.
     void save(const std::filesystem::path& path);
+    // The same two files, the map itself staying as it is (unsaved changes stay unsaved): a safety copy.
+    void write_copy(const std::filesystem::path& path) const;
+    // Shape, place and cells of another map, as one step that can be undone (a safety copy coming back).
+    void take(const GridMap& other);
 
 private:
     struct Run {
@@ -107,6 +111,7 @@ private:
         memory::Booking booked;
     };
     GridMap() = default;
+    GreyImage write_files(const std::filesystem::path& path) const;
     std::size_t change(std::size_t from, std::size_t count, std::uint8_t state);  // cells side by side
     std::size_t block(std::int64_t row, std::int64_t column, std::int64_t rows, std::int64_t columns, std::uint8_t state);
     void count_all();

@@ -18,6 +18,7 @@
 
 #include "main_window.hpp"
 #include "mapbarber/io/cloud_io.hpp"
+#include "mapbarber/labels/boxes.hpp"
 #include "mapbarber/memory/ledger.hpp"
 
 namespace fs = std::filesystem;
@@ -139,12 +140,56 @@ TEST_CASE("frames, anchors, languages and other documents") {
         const auto after = *view.camera().project(window.cloud()->document()->pose(12).block<3, 1>(0, 3), view.width(), view.height());
         CHECK((after - before).norm() < 1e-6);
         settle(window);
+        // fixed to the chosen box, the view follows its object: object 3 is boxed in frames 0 and 5
+        bar->findChild<QComboBox*>()->setCurrentIndex(2);
+        window.cloud()->show_frames({0}), settle(window);
+        auto& boxes = *window.cloud()->panel().boxes;
+        QTreeWidgetItem* third = nullptr;
+        for (int row = 0; row < boxes.topLevelItemCount(); ++row)
+            if (boxes.topLevelItem(row)->data(1, Qt::UserRole).toULongLong() == 2) third = boxes.topLevelItem(row);
+        REQUIRE(third != nullptr);
+        boxes.setCurrentItem(third), settle(window);
+        const auto centre_of = [&](std::size_t frame) {
+            auto& doc = *window.cloud()->document();
+            for (const auto& box : doc.frame(frame).boxes)
+                if (box.instance == 3) return Eigen::Vector3d(labels::moved(box, doc.frame(frame).pose).center.data());
+            FAIL("no box of object 3");
+            return Eigen::Vector3d();
+        };
+        const auto on_screen = *view.camera().project(centre_of(0), view.width(), view.height());
+        window.cloud()->show_frames({5}), settle(window);
+        CHECK((*view.camera().project(centre_of(5), view.width(), view.height()) - on_screen).norm() < 1e-6);
+        bar->findChild<QComboBox*>()->setCurrentIndex(0);
+        // any frames, chosen in the list
+        window.cloud()->show_frames({3, 9, 11}), settle(window);
+        CHECK(window.cloud()->editor()->shown() == std::vector<std::size_t>{3, 9, 11});
+        auto& list = *window.cloud()->panel().frame_list;
+        CHECK(list.selectedItems().size() == 3);
+        CHECK(list.item(9)->isSelected());
+        list.clearSelection(), list.item(4)->setSelected(true), list.item(6)->setSelected(true);
+        window.cloud()->panel().frames_show->click(), settle(window);
+        CHECK(window.cloud()->editor()->shown() == std::vector<std::size_t>{4, 6});
+        window.cloud()->panel().frames_forward->click(), settle(window);
+        CHECK(window.cloud()->editor()->shown() == std::vector<std::size_t>{5, 7});
+        // labeling one frame only
+        auto& paint = *window.cloud()->panel().paint_frame;
+        REQUIRE(paint.count() == 3);
+        paint.setCurrentIndex(2);
+        CHECK(window.cloud()->editor()->paint_frame == std::optional<std::size_t>(7));
+        // without poses, and with them again
+        window.cloud()->panel().no_poses->click(), settle(window);
+        CHECK_FALSE(window.cloud()->document()->sequence()->poses().has_value());
+        CHECK(window.cloud()->document()->pose(7).isIdentity());
+        CHECK(window.cloud()->panel().pose_source->text().contains(app::Translator("ko")("frames_poses_none")));
+        window.cloud()->document()->use_poses(kStreet / "poses.txt");
+        CHECK_FALSE(window.cloud()->document()->frame(7).pose.isIdentity());
+        window.cloud()->show_range(0, 0), settle(window);
         // texts follow the language
         for (auto* action : window.findChildren<QAction*>())
             if (action->text() == "Deutsch") action->trigger();
         settle(window);
         CHECK(window.findChild<QDockWidget*>()->windowTitle() == app::Translator("de")("labels"));
-        CHECK(window.cloud()->panel().apply->text() == app::Translator("de")("label_assign"));
+        CHECK(window.cloud()->panel().apply->text().startsWith(app::Translator("de")("label_apply").section("{name}", 0, 0)));  // names the class
         // another document gets a tab of its own; a bad one changes nothing
         const std::size_t shown_before = view.total();
         REQUIRE(window.open(QString::fromStdString((fs::path(MAPBARBER_GOLDEN_DIR) / "nuscenes" / "nuscenes::v1.0-mini/scene-0103").string())));
@@ -389,7 +434,23 @@ TEST_CASE("review tools, the ruler, labels made elsewhere and benchmark layouts 
         CHECK(panel.measured->text().contains("2"));  // and the sum of both
         CHECK(editor.selected() == 0);
         CHECK_FALSE(editor.dirty());
+        // every measurement is kept: a row for all of them, then one for each; one can be chosen, and removed
+        auto& kept = *panel.measurements;
+        REQUIRE(kept.count() == 3);
+        CHECK(kept.currentRow() == 2);  // the one just made
+        kept.setCurrentRow(1);
+        CHECK(panel.measured->text().startsWith(QString("Distance %1 m").arg((to - from).norm(), 0, 'f', 3)));
+        kept.setCurrentRow(0);
+        CHECK(panel.measured->text().startsWith("#1"));
+        CHECK(panel.measured->text().contains("Total"));
+        CHECK_FALSE(panel.ruler_remove->isEnabled());  // all of them cannot be removed with it
+        kept.setCurrentRow(1);
+        press(panel.ruler_remove);
+        REQUIRE(kept.count() == 2);
+        CHECK(kept.currentRow() == 1);  // the one that followed
+        CHECK(panel.measured->text().startsWith(QString("Distance %1 m").arg((to - from).cwiseAbs().maxCoeff(), 0, 'f', 3)));
         press(panel.ruler_clear);
+        CHECK(kept.count() == 0);
         CHECK(panel.measured->text().toStdString() == app::Translator("en")("ruler_hint").toStdString());
         QTest::keyClick(&window, Qt::Key_Escape);
         CHECK(view.tool() == app::Tool::View);
@@ -1047,3 +1108,133 @@ int main(int argc, char** argv) {
     QApplication::setOrganizationName("mapbarber-test");
     return Catch::Session().run(argc, argv);
 }
+
+TEST_CASE("the start page, backups of files written over, About, and undo from a number field") {
+    const fs::path folder = fs::temp_directory_path() / "mapbarber_app_files";
+    fs::remove_all(folder);
+    fs::create_directories(folder);
+    const fs::path cloud = folder / "cloud.pcd";
+    fs::copy_file(fs::path(MAPBARBER_GOLDEN_DIR) / "formats" / "inputs" / "organized.pcd", cloud);
+    {
+        app::MainWindow window("en");
+        window.resize(1300, 800), window.set_unattended(true), window.show();
+        settle(window);
+        // before anything is open: a card for each kind of map, with a way to open one and a way to start one
+        for (const char* name : {"open_voxel", "new_voxel", "open_cloud", "open_frames", "open_grid", "new_grid"}) {
+            INFO(name);
+            auto* button = window.findChild<QPushButton*>(name);
+            REQUIRE(button != nullptr);
+            CHECK(button->isVisible());
+            CHECK(button->text() == app::Translator("en")(name));
+        }
+        const auto has = [&](const QString& text) {
+            const auto actions = window.findChildren<QAction*>();
+            return std::any_of(actions.begin(), actions.end(), [&](QAction* a) { return a->text() == text; });
+        };
+        CHECK(has(app::Translator("en")("about")));
+        CHECK(has(app::Translator("en")("backup")));
+        REQUIRE(window.open(QString::fromStdString(cloud.string())));
+        settle(window);
+        auto& editor = *window.cloud()->editor();
+        const auto backups = [&] {
+            std::size_t n = 0;
+            for (const auto& entry : fs::directory_iterator(folder)) n += entry.path().filename().string().starts_with("cloud.pcd.bak_");
+            return n;
+        };
+        // a file written over keeps a copy of what it was; not when backups are switched off
+        const auto all = editor.all();
+        editor.remove({{all[0].frame, {all[0].ids[0]}}});
+        const std::string before = [&] { std::ifstream in(cloud, std::ios::binary); return std::string(std::istreambuf_iterator<char>(in), {}); }();
+        REQUIRE(window.save());
+        REQUIRE(backups() == 1);
+        for (const auto& entry : fs::directory_iterator(folder))
+            if (entry.path().filename().string().starts_with("cloud.pcd.bak_")) {
+                std::ifstream in(entry.path(), std::ios::binary);
+                CHECK(std::string(std::istreambuf_iterator<char>(in), {}) == before);
+                fs::remove(entry.path());
+            }
+        window.keep_backups(false);
+        editor.remove({{all[0].frame, {all[0].ids[1]}}});
+        REQUIRE(window.save());
+        CHECK(backups() == 0);
+        // Ctrl+Z belongs to the document also while a number field has the keyboard
+        editor.remove({{all[0].frame, {all[0].ids[2]}}});
+        const auto left = editor.points_left();
+        auto* field = window.cloud()->panel().size;
+        field->setFocus(), settle(window);
+        QTest::keyClick(field, Qt::Key_Z, Qt::ControlModifier);
+        CHECK(editor.points_left() == left + 1);
+        QTest::keyClick(field, Qt::Key_Y, Qt::ControlModifier);
+        CHECK(editor.points_left() == left);
+    }
+    fs::remove_all(folder);
+}
+
+TEST_CASE("safety copies of a voxel map and of a grid come back after a crash, as one step") {
+    const fs::path folder = fs::temp_directory_path() / "mapbarber_app_map_copies";
+    fs::remove_all(folder);
+    fs::create_directories(folder);
+    fs::copy_file(fs::path(MAPBARBER_GOLDEN_DIR) / "octree" / "inputs" / "room.bt", folder / "room.bt");
+    for (const char* name : {"office.yaml", "office.pgm"}) fs::copy_file(fs::path(MAPBARBER_GOLDEN_DIR) / "grids" / "inputs" / name, folder / name);
+    std::size_t voxels = 0, labeled = 0, original = 0;
+    std::vector<std::uint8_t> cells, cells_before;
+    {
+        app::MainWindow window("en");
+        window.resize(1300, 800), window.set_unattended(true), window.show();
+        REQUIRE(window.open(QString::fromStdString((folder / "room.bt").string())));
+        settle(window);
+        auto& editor = *window.voxels()->editor();
+        original = editor.voxels().size();
+        const auto keys = editor.voxels().keys();
+        editor.edit({}, std::span(keys).first(500));
+        editor.labeling = true, editor.protect = false;
+        editor.label(std::span(keys).subspan(600, 300), 2);
+        voxels = editor.voxels().size(), labeled = editor.with_class(2).size();
+        REQUIRE(labeled == 300);
+        REQUIRE(window.open(QString::fromStdString((folder / "office.yaml").string())));
+        settle(window);
+        auto& map = *window.grid()->map();
+        cells_before.assign(map.cells().begin(), map.cells().end());
+        map.rectangle({3, 3}, {25, 40}, maps::kOccupied);
+        cells.assign(map.cells().begin(), map.cells().end());
+        window.write_recovery();  // of every tab; then a "crash": nothing is saved
+        CHECK(QFileInfo(app::recovery_folder_of(QString::fromStdString((folder / "room.bt").string())) + "/map.ot").isFile());
+        CHECK(QFileInfo(app::recovery_folder_of(QString::fromStdString((folder / "office.yaml").string())) + "/map.yaml").isFile());
+    }
+    {
+        app::MainWindow window("en");
+        window.resize(1300, 800), window.set_unattended(true), window.show();
+        REQUIRE(window.open(QString::fromStdString((folder / "room.bt").string())));
+        settle(window);
+        auto& editor = *window.voxels()->editor();
+        CHECK(editor.dirty());  // brought back, not saved yet
+        CHECK(editor.voxels().size() == voxels);
+        CHECK(editor.with_class(2).size() == labeled);
+        REQUIRE(editor.undo());  // one step
+        CHECK(editor.voxels().size() == original);
+        CHECK(editor.with_class(2).empty());
+        CHECK_FALSE(editor.can_undo());
+        REQUIRE(editor.redo());
+        REQUIRE(window.save());  // on disk now: the copy goes
+        CHECK_FALSE(QFileInfo(app::recovery_folder_of(QString::fromStdString((folder / "room.bt").string()))).exists());
+        REQUIRE(window.open(QString::fromStdString((folder / "office.yaml").string())));
+        settle(window);
+        auto& map = *window.grid()->map();
+        CHECK(map.dirty());
+        CHECK(std::vector<std::uint8_t>(map.cells().begin(), map.cells().end()) == cells);
+        REQUIRE(map.undo());
+        CHECK(std::vector<std::uint8_t>(map.cells().begin(), map.cells().end()) == cells_before);
+        window.grid()->remove_recovery();  // as when its changes are discarded
+        CHECK_FALSE(QFileInfo(app::recovery_folder_of(QString::fromStdString((folder / "office.yaml").string()))).exists());
+    }
+    {   // nothing is offered any more
+        app::MainWindow window("en");
+        window.resize(1300, 800), window.set_unattended(true), window.show();
+        REQUIRE(window.open(QString::fromStdString((folder / "room.bt").string())));
+        settle(window);
+        CHECK_FALSE(window.voxels()->editor()->dirty());
+        CHECK(window.voxels()->editor()->voxels().size() == voxels);
+    }
+    fs::remove_all(folder);
+}
+

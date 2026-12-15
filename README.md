@@ -4,8 +4,9 @@ C++ port of [MapBarber](https://github.com/Hyounjun-Oh/MapBarber) (Python, v1.1)
 
 ![A street labeled in 16 frames: boxes made in one frame, followed through the others](docs/media/label.png)
 
-Status: **P4 done — points, voxel maps and 2D grids in one window, each document in a tab.** Open point clouds,
-folders of frames and KITTI / nuScenes sequences; select with brush, rectangle or smart pick; label classes and
+Status: **everything the Python version does, in one window and on the command line.** Open point clouds (PCD, PLY,
+LAS/LAZ, .bin, text, .npy, .npz), folders of frames and KITTI / nuScenes / Argoverse 2 sequences; select with brush,
+rectangle or smart pick; label classes and
 objects; make 3D boxes and have them followed through the frames; review labels, carry them to other frames, import a
 model's, measure, and export SemanticKITTI, KITTI, nuScenes and OpenPCDet; undo, save. The same steps give the same
 labels as the Python version's editor. 154 KITTI-sized frames (20 million points) are on screen in 0.3 s with 149 MB
@@ -14,8 +15,9 @@ select, delete, add, slice, box, label; free space, occupancy values and colours
 voxels are on screen in 0.9 s. Single clouds can be cleaned: eraser, box, slice, noise filters, thinning, ground;
 every field of the points left is saved. 2D occupancy grids (map_server .yaml with .pgm or .png) are painted with pen,
 line, rectangle and fill. Points become voxel maps, voxel maps become grids, grids become walls, and what was changed
-in a voxel map can be given back to the points it was made from. The Python version stays the reference
-implementation.
+in a voxel map can be given back to the points it was made from. Unsaved work of every kind is kept in a safety
+copy and offered back after a crash; a file written over leaves a backup. The Python version stays the reference
+implementation: its tests' answers are what the C++ tests compare with.
 
 ![A room as an OctoMap file in the voxel editor](docs/media/voxels.png)
 
@@ -41,8 +43,22 @@ runs start immediately, and after the sources changed it is built again by itsel
 - Deleting the folder `build` removes everything again, system packages aside.
 
 Tried from nothing on Ubuntu 20.04 (without administrator rights), 22.04 and 24.04, Debian 12, Fedora 45, Arch and
-openSUSE Tumbleweed, on x86-64. ARM64 is prepared but not tried. A graphics driver with OpenGL 3.3 is needed. Windows and
+openSUSE Tumbleweed, on x86-64 (Debian 12 has no LASzip package: there LAZ files cannot be opened). ARM64 is prepared but not tried. A graphics driver with OpenGL 3.3 is needed. Windows and
 macOS are not supported.
+
+## Without a window
+
+```bash
+./mapbarber.sh map.bt --info                                  # what a file holds
+./mapbarber.sh scan.pcd -o map.bt -r 0.1                      # points into an OctoMap of 10 cm voxels
+./mapbarber.sh map.bt -o clean.bt --remove-islands 20         # drop small detached groups of voxels
+./mapbarber.sh map.bt -o map.yaml --z-band 0.1 1.5 --empty-free   # a floor plan of the heights 0.1 to 1.5 m
+./mapbarber.sh cloud.ply -o cloud.pcd --remove-outliers 16 2.0
+./mapbarber.sh map.yaml -o map.pgm --clear-speckles 4
+```
+
+The same options, lines and files as `python -m mapbarber` of the Python version (`--help` lists them). No display is
+needed. `build/app/mapbarber-cli` does the same without Qt (grids as PNG or BMP need the window's program).
 
 ## Development
 
@@ -57,5 +73,8 @@ cmake --preset release && cmake --build --preset release                        
 ./mapbarber.sh <path> --frames 0-49 --colour class --screenshot out.png                         # a picture, no window
 ```
 
-Needs g++ ≥ 11 (C++20), CMake ≥ 3.22 (3.25 for the presets), Eigen ≥ 3.3, nlohmann-json, zlib; for the window Qt ≥ 6.2 and OpenGL 3.3; for the tests also
-Catch2 3 and liboctomap. nanoflann is in `third_party` (BSD), the small fonts for Korean, Japanese and Chinese in `share/fonts` (SIL Open Font License).
+Needs g++ ≥ 11 (C++20), CMake ≥ 3.22 (3.25 for the presets), Eigen ≥ 3.3, nlohmann-json, zlib, LZ4 and zstd (compressed
+feather files of Argoverse 2); for the window Qt ≥ 6.2 and OpenGL 3.3; for the tests also Catch2 3 and liboctomap.
+LASzip is optional: without it LAS files work and LAZ files are refused with a reason. Feather files (Apache Arrow) are
+read by the program's own reader. nanoflann is in `third_party` (BSD), the small fonts for Korean, Japanese and Chinese
+in `share/fonts` (SIL Open Font License).

@@ -2,6 +2,7 @@
 // (page.hpp); menus and toolbar are made for the page on top.
 #pragma once
 
+#include <atomic>
 #include <QDockWidget>
 #include <QElapsedTimer>
 #include <QLabel>
@@ -19,6 +20,7 @@
 namespace mapbarber::app {
 
 double resident_megabytes();  // of this process
+void use_qt_for_pictures();    // grids as PNG and BMP are read and written with Qt
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -29,6 +31,14 @@ public:
     // Opens a file, a folder or `folder::sequence` in a tab of its own, or brings up the tab that has it already; asks
     // which sequence when a dataset holds several. False: failed, and everything is as it was.
     bool open(const QString& path);
+    void open_dialog(const char* kind = nullptr);  // files to open; "voxel", "cloud" or "grid" lists that type only
+    void open_frames_dialog();
+    void ask_new_voxels();
+    void ask_new_grid();
+    QString backup(const QString& path);          // a copy before writing over it, when backups are kept
+    bool keeps_backups() const;
+    void keep_backups(bool on);
+    QString directory() const;                    // where file dialogs start
     bool save();
     bool close_tab(Page* page);                   // asks about unsaved changes; false: kept
     void new_voxels(double size);
@@ -66,13 +76,18 @@ private:
     bool may_discard(Page* page);
     void fail(const char* title, const QString& why);
     bool ask(const char* title, const QString& text);
-    bool busy(const QString& title, const std::function<void(const Host::Report&)>& work, const char* failure = "open_failed");
+    bool busy(const QString& title, const std::function<void(const Host::Report&)>& work, const char* failure = "open_failed", bool cancellable = false);
+    std::atomic<bool> stopped_{false};
     void say(const QString& text, int milliseconds = 8000);
 
     Translator tr_;
     QStackedWidget *pages_, *sides_;
     QTabWidget* tabs_;
-    QLabel *welcome_, *numbers_, *memory_;
+    QWidget* welcome_;
+    QLabel *numbers_, *memory_;
+    void build_welcome();
+    bool eventFilter(QObject* target, QEvent* event) override;  // undo and redo also while a number field has the keys
+    bool memory_only_backups_ = true;             // unattended: the choice is not written to the settings
     QDockWidget* dock_;
     QToolBar* toolbar_;
     QAction *undo_ = nullptr, *redo_ = nullptr, *save_ = nullptr, *label_mode_ = nullptr;

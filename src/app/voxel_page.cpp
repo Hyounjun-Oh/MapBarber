@@ -1,5 +1,9 @@
 #include "voxel_page.hpp"
 
+#include <map>
+#include <iterator>
+#include <QDir>
+#include <QTimer>
 #include <QApplication>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -85,6 +89,7 @@ VoxelPanel::VoxelPanel(QWidget* parent) : Sections(parent) {
     snap = check(form, "ruler_snap", false);
     form->addRow(measured = new QLabel(this));
     measured->setWordWrap(true), measured->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    add_measurements(form, measurements, ruler_remove);
     ruler_clear = button(form, "ruler_clear", "button_ruler_clear");
 
     add_slice_sections(*this);
@@ -118,7 +123,7 @@ VoxelPage::VoxelPage(Host host, const Translator& tr, QWidget* parent) : Page(st
     column->setContentsMargins(0, 0, 0, 0);
     column->addWidget(viewport_ = new Viewport(this));
     panel_ = new VoxelPanel(this);
-    ruler_ = std::make_unique<Ruler>(*viewport_, *panel_->measured, tr_);
+    ruler_ = std::make_unique<Ruler>(*viewport_, *panel_->measured, *panel_->measurements, *panel_->ruler_remove, tr_);
     active_ = new QLabel(viewport_);
     active_->setAttribute(Qt::WA_TransparentForMouseEvents);
     active_->setStyleSheet("QLabel { background-color: rgba(21, 23, 30, 225); border: 1px solid #4cc26a; border-radius: 8px; color: #f2f4f8; padding: 5px 10px; }");
@@ -172,7 +177,7 @@ void VoxelPage::connect_panel() {
         const auto answer = ask_class(this, tr_, editor_->classes(), wanted, fresh, host_.unattended());
         if (!answer) return;
         const session::VoxelEditor::Step one(*editor_);
-        apply_class(editor_->edit_classes(), wanted, *answer), active_class_ = wanted;
+        apply_class(editor_->edit_classes(), *answer), active_class_ = answer->number;
     };
     on(p.class_add, [change_class] { change_class(true); });
     on(p.class_edit, [change_class] { change_class(false); });
@@ -256,6 +261,47 @@ void VoxelPage::show_map(std::unique_ptr<session::VoxelEditor> editor, std::shar
     fill_classes(), apply_look();
     look("iso");
     sync();
+    offer_recovery();
+}
+
+// ---- the safety copy: the map as it is, as an octree with its labels, in a folder of the cache named after its path
+
+void VoxelPage::write_recovery() {
+    if (host_.is_busy() || stroke_) return QTimer::singleShot(2000, this, &VoxelPage::write_recovery);  // as soon as that is done
+    if (!editor_ || path().isEmpty() || !editor_->dirty() || editor_->voxels().empty()) return;
+    try {
+        const QString folder = recovery_folder_of(path());
+        QDir().mkpath(folder);
+        editor_->write((folder + "/map.ot").toStdString());
+        say(tr_("status_map_autosaved"), 3000);
+    } catch (const std::exception& problem) {
+        qWarning("no recovery copy: %s", problem.what());  // a full disk must not interrupt the work
+    }
+}
+
+void VoxelPage::offer_recovery() {
+    const QString folder = recovery_folder_of(path());
+    if (folder.isEmpty() || !QFileInfo(folder + "/map.ot").isFile()) return;
+    if (!ask("recover_map_title", tr_("recover_map_text"))) return remove_recovery();
+    const bool done = busy(tr_("recover_map_title"), [&](const Host::Report&) {
+        const auto copy = session::VoxelEditor::open((folder + "/map.ot").toStdString());
+        const auto now = editor_->voxels().keys(), then = copy->voxels().keys();
+        std::vector<std::int64_t> add, remove;
+        std::set_difference(then.begin(), then.end(), now.begin(), now.end(), std::back_inserter(add));
+        std::set_difference(now.begin(), now.end(), then.begin(), then.end(), std::back_inserter(remove));
+        std::map<std::uint16_t, std::vector<std::int64_t>> classes;  // voxels whose class is another in the copy
+        for (const auto key : then)
+            if (const auto cls = copy->labels().get(key); cls != editor_->labels().get(key)) classes[cls].push_back(key);
+        const bool labeling = std::exchange(editor_->labeling, true), protect = std::exchange(editor_->protect, false);
+        {
+            const session::VoxelEditor::Step one(*editor_);  // everything comes back as one step, which can be undone
+            editor_->edit_classes() = copy->classes();
+            editor_->edit(add, remove);
+            for (const auto& [cls, keys] : classes) editor_->label(keys, cls);
+        }
+        editor_->labeling = labeling, editor_->protect = protect;
+    });
+    if (done) fill_classes(), sync();
 }
 
 void VoxelPage::sync() {
@@ -282,12 +328,14 @@ bool VoxelPage::save() {
 
 bool VoxelPage::save_as() {
     if (!editor_) return false;
-    const QString wanted = QFileDialog::getSaveFileName(this, tr_("save_as"), editor_->path().empty() ? QString("map.bt") : path(),
-                                                        "OctoMap binary (*.bt);;OctoMap full (*.ot);;Voxel archive (*.npz);;PCD (*.pcd);;PLY (*.ply);;XYZ (*.xyz);;CSV (*.csv);;NumPy (*.npy)");
+    const QString wanted = QFileDialog::getSaveFileName(this, tr_("save_as"), editor_->path().empty() ? host_.directory() + "/map.bt" : path(),
+                                                        "OctoMap binary (*.bt);;OctoMap full (*.ot);;Voxel archive (*.npz);;PCD point cloud (*.pcd);;PLY point cloud (*.ply);;LAS point cloud (*.las);;XYZ text (*.xyz);;CSV text (*.csv);;NumPy array (*.npy)");
     if (wanted.isEmpty()) return false;
     QStringList lost;  // what the format cannot hold is said before anything is written
     for (const auto& what : editor_->losses(wanted.toStdString())) lost << "· " + tr_(("loss_" + what).c_str());
+    if (origin_ && !said_points_) lost << "· " + tr_("loss_points");  // made from points: their labels and fields stay in the tab only (once a map)
     if (!lost.isEmpty() && !ask("loss_title", tr_("loss_intro", {{"format", "." + QFileInfo(wanted).suffix()}}) + "\n\n" + lost.join("\n") + "\n\n" + tr_("loss_save") + "?")) return false;
+    said_points_ = said_points_ || origin_ != nullptr;
     return save_to(wanted);
 }
 
@@ -296,8 +344,12 @@ bool VoxelPage::save_to(const QString& wanted) {
     const std::filesystem::path path(wanted.toStdString());
     const auto format = io::format_of_extension(path);
     const bool map = format == io::Format::Bt || format == io::Format::Ot || format == io::Format::Npz;
-    if (!busy(tr_("saving", {{"name", QString::fromStdString(path.filename().string())}}), [&](const Host::Report&) { map ? editor_->save(path) : editor_->write(path); }, "save_failed")) return false;
-    say(tr_("status_saved", {{"path", wanted}}), 10000);
+    if (editor_->voxels().empty()) return host_.fail("save_failed", tr_("empty_map")), false;
+    QString note;
+    if (!busy(tr_("saving", {{"name", QString::fromStdString(path.filename().string())}}), [&](const Host::Report&) { note = host_.backup(wanted), map ? editor_->save(path) : editor_->write(path); }, "save_failed")) return false;
+    host_.remember(wanted);
+    if (map) remove_recovery();  // it is on disk now
+    say(tr_("status_saved", {{"path", wanted}}) + (note.isEmpty() ? QString() : "  ·  " + note), 10000);
     sync();
     return true;
 }
@@ -510,7 +562,7 @@ void VoxelPage::show_active() {
     if (!labeling()) return;
     const auto rgb = editor_->classes().rgb(active_class_);
     active_->setText(QString("<span style='color: rgb(%1,%2,%3); font-size: 15px;'>■</span>&nbsp; <b>%4</b>&nbsp;&nbsp; %5").arg(rgb[0]).arg(rgb[1]).arg(rgb[2])
-                         .arg(tr_("class_active", {{"name", QString::fromStdString(editor_->classes().name(active_class_)).toHtmlEscaped()}}), editor_->protect ? "🛡 " + tr_("label_protect") : QString()));
+                         .arg(tr_("class_active", {{"name", QString::fromStdString(editor_->classes().name(active_class_)).toHtmlEscaped()}}), editor_->protect ? "<img src=':/icons/shield.png' width='14' height='14'> " + tr_("label_protect") : QString()));
     active_->adjustSize();
 }
 

@@ -196,3 +196,38 @@ TEST_CASE("walls from cells, and a floor plan from a labeled voxel map, as in Py
         CHECK(grid.counts()[maps::kFree] > 1000);
     }
 }
+
+TEST_CASE("a copy of a grid leaves the map as it is, and another map is taken over as one step") {
+    const fs::path folder = fs::temp_directory_path() / "mapbarber_grid_copy";
+    fs::remove_all(folder);
+    fs::create_directories(folder);
+    for (const char* name : {"office.yaml", "office.pgm"}) fs::copy_file(fs::path(MAPBARBER_GOLDEN_DIR) / "grids" / "inputs" / name, folder / name);
+    auto map = GridMap::load(folder / "office.yaml");
+    const std::vector<std::uint8_t> before(map->cells().begin(), map->cells().end());
+    map->rectangle({2, 2}, {20, 30}, maps::kOccupied);
+    REQUIRE(map->dirty());
+    const std::vector<std::uint8_t> edited(map->cells().begin(), map->cells().end());
+    fs::create_directories(folder / "copy");
+    map->write_copy(folder / "copy" / "map.yaml");
+    CHECK(map->dirty());                                   // the copy is not a save
+    CHECK(map->path() == folder / "office.yaml");
+    {
+        const auto same = GridMap::load(folder / "office.yaml");  // the file itself is untouched
+        CHECK(std::vector<std::uint8_t>(same->cells().begin(), same->cells().end()) == before);
+    }
+    // "crash": the file is opened again and takes the copy over
+    auto again = GridMap::load(folder / "office.yaml");
+    again->trim();                                         // another shape than the copy has
+    const auto shape = std::pair(again->rows(), again->columns());
+    again->take(*GridMap::load(folder / "copy" / "map.yaml"));
+    CHECK(std::vector<std::uint8_t>(again->cells().begin(), again->cells().end()) == edited);
+    CHECK((again->rows() == map->rows() && again->columns() == map->columns()));
+    CHECK(again->counts() == map->counts());
+    CHECK(again->dirty());
+    CHECK(again->path() == folder / "office.yaml");
+    REQUIRE(again->undo());
+    CHECK(std::pair(again->rows(), again->columns()) == shape);
+    REQUIRE(again->redo());
+    CHECK(std::vector<std::uint8_t>(again->cells().begin(), again->cells().end()) == edited);
+    fs::remove_all(folder);
+}

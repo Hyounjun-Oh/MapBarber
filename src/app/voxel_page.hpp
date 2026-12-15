@@ -32,7 +32,8 @@ public:
     QCheckBox *front_only, *snap;
     QPushButton *delete_selection, *clear_selection, *islands;
     QLabel* measured;
-    QPushButton* ruler_clear;
+    QListWidget* measurements;
+    QPushButton *ruler_clear, *ruler_remove;
 
 private:
     std::vector<QWidget*> labeling_only_;
@@ -60,6 +61,9 @@ public:
     void hold(bool on) override { viewport_->hold(on), viewport_->update(); }
     bool loading() const override { return viewport_->loading(); }
     bool save() override;
+    void write_recovery() override;               // a copy of the unsaved map, every minute
+    void remove_recovery() override { remove_recovery_folder(recovery_folder_of(path())); }
+    void offer_recovery();                        // of a copy a crash left behind
     bool save_as() override;
     bool save_to(const QString& path);             // point formats are written, the others become this document's file
     // Seen from above between two heights, as a grid in a tab of its own.
@@ -116,6 +120,7 @@ private:
     std::unique_ptr<Ruler> ruler_;
     std::unique_ptr<session::VoxelEditor> editor_;
     std::shared_ptr<VoxelOrigin> origin_;
+    bool said_points_ = false;  // that saving leaves the link to the original points behind
     std::unique_ptr<session::VoxelEditor::Step> stroke_;
     std::uint16_t active_class_ = 1;
     Tool edit_tool_ = Tool::View;                  // to go back to after labeling

@@ -2,6 +2,10 @@
 //
 //   mapbarber [file | frames folder | dataset[::sequence]]
 //   mapbarber <path> --frames 0-49 --colour class --view top --screenshot out.png   (writes a picture and quits)
+#include <QCoreApplication>
+#include <vector>
+#include <string>
+#include <iostream>
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QElapsedTimer>
@@ -11,6 +15,7 @@
 #include <QTimer>
 #include <cstdio>
 
+#include "mapbarber/cli/commandline.hpp"
 #include "main_window.hpp"
 
 namespace {
@@ -28,6 +33,12 @@ void dark(QApplication& app) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    // Work without a window (--info, --output …): no display is needed, and none is opened.
+    if (const std::vector<std::string> arguments(argv + 1, argv + argc); mapbarber::cli::headless(arguments)) {
+        QCoreApplication core(argc, argv);
+        mapbarber::app::use_qt_for_pictures();
+        return mapbarber::cli::run(arguments, std::cout, std::cerr, MAPBARBER_VERSION);
+    }
     QSurfaceFormat format;
     format.setVersion(3, 3);
     format.setProfile(QSurfaceFormat::CoreProfile);
@@ -39,7 +50,19 @@ int main(int argc, char** argv) {
 
     QCommandLineParser parser;
     parser.addHelpOption();
-    parser.addPositionalArgument("path", "a point cloud, a voxel map, a 2D grid, a folder of frames, or a dataset (folder::sequence)");
+    parser.setApplicationDescription("Editor for robot maps: OctoMap octrees, point clouds and 2D occupancy grids. Without --output or --info it opens the window.");
+    parser.addPositionalArgument("paths", "files to open, each in its own tab: point clouds, voxel maps, 2D grids, folders of frames, or datasets (folder::sequence)", "[paths...]");
+    // Listed for --help only: with any of them the program works without a window (mapbarber/cli/commandline.hpp).
+    parser.addOptions({{"info", "print a summary and exit"},
+                       {{"o", "output"}, "write the (cleaned or converted) map here and exit; the extension picks the output type", "file"},
+                       {"remove-islands", "voxel maps: drop groups of at most N voxels (with --output)", "N"},
+                       {"clear-speckles", "2D grids: free occupied blobs of at most N cells (with --output)", "N"},
+                       {"remove-outliers", "point clouds: statistical outlier removal with K neighbours (with --output)", "K RATIO"},
+                       {{"r", "resolution"}, "voxel size [m] when points become voxels", "m"},
+                       {"z-band", "height band [m] projected when making a 2D grid", "LOW HIGH"},
+                       {"empty-free", "when making a 2D grid from 3D data, cells without obstacles are free instead of unknown"},
+                       {"wall-height", "wall height [m] when a 2D grid becomes 3D", "m", "1"},
+                       {"version", "print the version and exit"}});
     const QCommandLineOption frames("frames", "frames to show, such as 0-49", "first-last"), colour("colour", "height, intensity, class, instance or rgb", "mode"),
         view("view", "iso, top, front or side", "name"), zoom("zoom", "zoom factor after fitting", "factor", "1"), size("size", "window size", "WxH"),
         language("language", "en, ko, ja, zh, de or es", "code"), spin("spin", "turn the view this many times and report how long pictures take", "pictures"),
@@ -58,7 +81,9 @@ int main(int argc, char** argv) {
     QTimer::singleShot(0, &window, [&] {
         timer.start();
         if (!parser.positionalArguments().isEmpty()) {
-            if (!window.open(parser.positionalArguments().first())) {
+            bool opened = false;  // each in a tab of its own; the options below are for the one on top
+            for (const auto& path : parser.positionalArguments()) opened = window.open(path) || opened;
+            if (!opened) {
                 if (parser.isSet(picture)) QApplication::exit(1);
                 return;
             }

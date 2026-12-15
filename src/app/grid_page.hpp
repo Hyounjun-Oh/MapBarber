@@ -73,6 +73,8 @@ public:
     QPushButton *clear_speckles, *apply, *trim, *ruler_clear;
     QDoubleSpinBox *resolution, *origin_x, *origin_y, *origin_yaw;
     QLabel* measured;
+    QListWidget* measurements;
+    QPushButton* ruler_remove;
 };
 
 class GridPage : public Page {
@@ -95,6 +97,9 @@ public:
     void set_texts() override;
     void hold(bool on) override { canvas_->setUpdatesEnabled(!on); }
     bool save() override;
+    void write_recovery() override;               // a copy of the unsaved map, every minute
+    void remove_recovery() override { remove_recovery_folder(recovery_folder_of(path())); }
+    void offer_recovery();                        // of a copy a crash left behind
     bool save_as() override;
     bool save_to(const QString& path);
     void undo() override;
@@ -135,6 +140,7 @@ private:
     std::size_t stroke_changed_ = 0;
     std::optional<maps::GridCell> start_, last_, pen_end_, ruler_from_;
     std::vector<Measured> measured_;
+    std::optional<std::size_t> chosen_measure_;  // the measurement written out; none: all of them
 };
 
 }  // namespace mapbarber::app

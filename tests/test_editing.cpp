@@ -6,12 +6,14 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <numeric>
 #include <nlohmann/json.hpp>
 
 #include "mapbarber/datasets/open.hpp"
 #include "mapbarber/io/cloud_io.hpp"
 #include "mapbarber/io/label_io.hpp"
 #include "mapbarber/labels/auto_boxes.hpp"
+#include "mapbarber/labels/box_io.hpp"
 #include "mapbarber/memory/ledger.hpp"
 #include "mapbarber/session/label_editor.hpp"
 
@@ -496,4 +498,75 @@ TEST_CASE("what is open is exported as it is, saved or not, and never over the s
     const bool same_labels = a.at("labels/000000.label") == c.at("labels/000000.label");
     CHECK_FALSE(same_labels);
     fs::remove_all(out), fs::remove_all(folder);
+}
+
+TEST_CASE("labeling one frame only: labels go on that frame, clearing is not held back") {
+    const fs::path folder = copy_of_street("mapbarber_paint_frame_test");
+    const auto document = session::Document::open(folder.string());
+    LabelEditor editor(*document);
+    editor.show({0, 1});
+    editor.rule = Rule::All;
+    const auto all = editor.all();
+    REQUIRE(all.size() == 2);
+    editor.paint_frame = 1;
+    const auto labeled = editor.label(all, 3, false);
+    CHECK(labeled.changed == all[1].ids.size());
+    CHECK(labeled.kept == all[0].ids.size());
+    for (const auto p : all[0].ids) CHECK(document->frame(0).cls(p) != 3);
+    for (const auto p : all[1].ids) CHECK(document->frame(1).cls(p) == 3);
+    editor.paint_frame = 0;
+    const auto cleared = editor.label(all, labels::kUnlabeled, false);  // clears frame 1 too
+    CHECK(cleared.kept == 0);
+    for (const auto p : all[1].ids) CHECK(document->frame(1).cls(p) == labels::kUnlabeled);
+    fs::remove_all(folder);
+}
+
+TEST_CASE("labels only: beside a single cloud, refused once points are deleted") {
+    const fs::path folder = fs::temp_directory_path() / "mapbarber_labels_only_test";
+    fs::remove_all(folder);
+    fs::create_directories(folder);
+    const fs::path cloud = folder / "cloud.pcd";
+    fs::copy_file(kGolden / "formats" / "inputs" / "organized.pcd", cloud);
+    const std::string before = bytes_of(cloud);
+    {
+        const auto document = session::Document::open(cloud.string());
+        LabelEditor editor(*document);
+        editor.show({0});
+        editor.rule = Rule::All;
+        editor.label(editor.all(), 4, false);
+        CHECK(editor.save_labels_only());
+        CHECK(bytes_of(cloud) == before);  // the cloud itself is left alone
+        const auto read = io::read_label_file(cloud.string() + ".labels.npz", document->frame(0).size());
+        CHECK(std::all_of(read.cls.begin(), read.cls.end(), [](std::uint16_t c) { return c == 4; }));
+        CHECK_FALSE(editor.dirty());
+        const auto first = editor.all();
+        editor.remove({{first[0].frame, {first[0].ids.front()}}});
+        fs::remove(cloud.string() + ".labels.npz");
+        CHECK_FALSE(editor.save_labels_only());
+        CHECK_FALSE(fs::exists(cloud.string() + ".labels.npz"));
+    }
+    fs::remove_all(folder);
+}
+
+TEST_CASE("exported boxes are those Python's \"Export boxes…\" writes") {
+    const auto path = datasets::join((kGolden / "datasets" / "kitti_tracking" / "training").string(), "0000");
+    const auto document = session::Document::open(path);
+    LabelEditor editor(*document);
+    std::vector<std::size_t> every(document->size());
+    std::iota(every.begin(), every.end(), std::size_t{0});
+    editor.show(every);
+    CHECK(labels::python_json(editor.boxes_shown(), 1, false) == bytes_of(kGolden / "box_export" / "kitti_tracking_0000.boxes.json"));
+}
+
+TEST_CASE("any numeric field can colour the points, in place of intensity") {
+    const auto document = session::Document::open((kGolden / "formats" / "inputs" / "organized.pcd").string());
+    CHECK(document->number_fields() == std::vector<std::string>{"intensity", "stamp"});  // not x y z, arrays or labels
+    const auto table = io::read_cloud(kGolden / "formats" / "inputs" / "organized.pcd");
+    const auto& frame = document->frame(0);
+    for (std::size_t p = 0; p < table.size(); ++p) CHECK(frame.points()[p].intensity == static_cast<float>(table.get(p, *table.find("intensity"))));
+    document->colour_by("stamp");
+    CHECK(document->coloured_field() == "stamp");
+    for (std::size_t p = 0; p < table.size(); ++p) CHECK(frame.points()[p].intensity == static_cast<float>(table.get(p, *table.find("stamp"))));
+    document->colour_by("intensity");
+    for (std::size_t p = 0; p < table.size(); ++p) CHECK(frame.points()[p].intensity == static_cast<float>(table.get(p, *table.find("intensity"))));
 }

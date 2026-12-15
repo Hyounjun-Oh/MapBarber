@@ -1,5 +1,8 @@
 #include "grid_page.hpp"
 
+#include <QFileInfo>
+#include <QDir>
+#include <QTimer>
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -176,6 +179,7 @@ GridPanel::GridPanel(QWidget* parent) : Sections(parent) {
     form = section("ruler", "ruler", "#ffd126", "ruler_tip_grid");
     form->addRow(measured = new QLabel(this));
     measured->setWordWrap(true), measured->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    add_measurements(form, measurements, ruler_remove);
     ruler_clear = button(form, "ruler_clear", "button_ruler_clear");
     auto* legend = text("grid_legend");
     legend->setWordWrap(true), legend->setStyleSheet("color: gray;");
@@ -207,11 +211,21 @@ GridPage::GridPage(Host host, const Translator& tr, QWidget* parent) : Page(std:
     connect(panel_->trim, &QPushButton::clicked, this, [this] {
         if (!map_->trim()) return say(tr_("status_trim_none"));
         say(tr_("status_trimmed", {{"w", grouped(map_->columns())}, {"h", grouped(map_->rows())}}));
-        pen_end_.reset(), measured_.clear(), ruler_from_.reset();  // cells have other numbers now
+        pen_end_.reset(), measured_.clear(), chosen_measure_.reset(), ruler_from_.reset();  // cells have other numbers now
         refresh(), fill_place(), canvas_->fit();
     });
     connect(panel_->apply, &QPushButton::clicked, this, [this] { map_->set_place(panel_->resolution->value(), {panel_->origin_x->value(), panel_->origin_y->value(), panel_->origin_yaw->value()}), refresh(); });
-    connect(panel_->ruler_clear, &QPushButton::clicked, this, [this] { measured_.clear(), ruler_from_.reset(), draw_ruler(); });
+    connect(panel_->ruler_clear, &QPushButton::clicked, this, [this] { measured_.clear(), chosen_measure_.reset(), ruler_from_.reset(), draw_ruler(); });
+    connect(panel_->measurements, &QListWidget::currentRowChanged, this, [this](int row) {
+        chosen_measure_ = row >= 1 && static_cast<std::size_t>(row) <= measured_.size() ? std::optional<std::size_t>(static_cast<std::size_t>(row - 1)) : std::nullopt;
+        draw_ruler();
+    });
+    connect(panel_->ruler_remove, &QPushButton::clicked, this, [this] {  // the chosen measurement goes, the one after it is chosen
+        if (!chosen_measure_ || *chosen_measure_ >= measured_.size()) return;
+        measured_.erase(measured_.begin() + static_cast<std::ptrdiff_t>(*chosen_measure_));
+        chosen_measure_ = measured_.empty() ? std::nullopt : std::optional<std::size_t>(std::min(*chosen_measure_, measured_.size() - 1));
+        draw_ruler();
+    });
     set_texts();
 }
 
@@ -221,6 +235,35 @@ void GridPage::show_map(std::unique_ptr<GridMap> map) {
     map_ = std::move(map);
     canvas_->set_map(map_.get()), canvas_->fit();
     fill_place(), refresh();
+    offer_recovery();
+}
+
+// ---- the safety copy: the map as it is, as YAML with PGM, in a folder of the cache named after its path
+
+void GridPage::write_recovery() {
+    if (host_.is_busy() || stroke_) return QTimer::singleShot(2000, this, &GridPage::write_recovery);  // as soon as that is done
+    if (!map_ || path().isEmpty() || !map_->dirty()) return;
+    try {
+        const QString folder = recovery_folder_of(path());
+        QDir().mkpath(folder);
+        map_->write_copy((folder + "/map.yaml").toStdString());
+        say(tr_("status_map_autosaved"), 3000);
+    } catch (const std::exception& problem) {
+        qWarning("no recovery copy: %s", problem.what());  // a full disk must not interrupt the work
+    }
+}
+
+void GridPage::offer_recovery() {
+    const QString folder = recovery_folder_of(path());
+    if (folder.isEmpty() || !QFileInfo(folder + "/map.yaml").isFile()) return;
+    if (!host_.ask("recover_map_title", tr_("recover_map_text"))) return remove_recovery();
+    try {
+        map_->take(*GridMap::load((folder + "/map.yaml").toStdString()));  // one step, which can be undone
+    } catch (const std::exception& problem) {
+        return host_.fail("recover_map_title", QString::fromUtf8(problem.what()));
+    }
+    pen_end_.reset(), measured_.clear(), chosen_measure_.reset(), ruler_from_.reset();  // cells may have other numbers now
+    canvas_->fit(), fill_place(), refresh();
 }
 
 void GridPage::refresh() { draw_ruler(), canvas_->update(), host_.changed(); }
@@ -249,14 +292,17 @@ QString GridPage::summary() const {
 bool GridPage::save() { return map_->path().empty() ? save_as() : save_to(path()); }
 
 bool GridPage::save_as() {
-    const QString wanted = QFileDialog::getSaveFileName(this, tr_("save_as"), map_->path().empty() ? QString("map.yaml") : path(), "ROS map, YAML + PGM (*.yaml);;ROS map, YAML + PNG (*.png);;PGM + YAML (*.pgm)");
+    const QString wanted = QFileDialog::getSaveFileName(this, tr_("save_as"), map_->path().empty() ? host_.directory() + "/map.yaml" : path(), "ROS map, YAML + PGM (*.yaml);;ROS map, YAML + PNG (*.png);;PGM + YAML (*.pgm)");
     return !wanted.isEmpty() && save_to(wanted);
 }
 
 bool GridPage::save_to(const QString& wanted) {
     if (!map_ || wanted.isEmpty()) return false;
-    if (!busy(tr_("saving", {{"name", QFileInfo(wanted).fileName()}}), [&](const Host::Report&) { map_->save(wanted.toStdString()); }, "save_failed")) return false;
-    say(tr_("status_saved", {{"path", wanted}}), 10000);
+    QString note;
+    if (!busy(tr_("saving", {{"name", QFileInfo(wanted).fileName()}}), [&](const Host::Report&) { note = host_.backup(wanted), map_->save(wanted.toStdString()); }, "save_failed")) return false;
+    host_.remember(wanted);
+    remove_recovery();  // it is on disk now
+    say(tr_("status_saved", {{"path", wanted}}) + (note.isEmpty() ? QString() : "  ·  " + note), 10000);
     host_.changed();
     return true;
 }
@@ -323,6 +369,7 @@ void GridPage::press(GridCell cell, Qt::KeyboardModifiers modifiers) {
             ruler_from_ = cell, say(tr_("ruler_second"), 0);
         } else {
             measured_.push_back({*ruler_from_, shift ? maps::snap_angle(*ruler_from_, cell) : cell}), ruler_from_.reset();
+            chosen_measure_ = measured_.size() - 1;
             draw_ruler();
             say(panel_->measured->text().replace('\n', "  ·  "), 0);
         }
@@ -379,6 +426,14 @@ void GridPage::draw_ruler(std::optional<GridCell> preview) {
     canvas_->strokes.clear(), canvas_->notes.clear();
     auto all = measured_;
     if (ruler_from_) all.push_back({*ruler_from_, preview.value_or(*ruler_from_)});
+    {  // every measurement to choose from: all of them first
+        const QSignalBlocker quiet(panel_->measurements);
+        panel_->measurements->clear();
+        if (!measured_.empty()) panel_->measurements->addItem(QString::fromUtf8("Σ"));
+        if (chosen_measure_ && *chosen_measure_ >= measured_.size()) chosen_measure_.reset();
+        panel_->measurements->setVisible(map_ && !measured_.empty());
+        panel_->ruler_remove->setVisible(map_ && !measured_.empty()), panel_->ruler_remove->setEnabled(chosen_measure_.has_value());
+    }
     if (!map_ || all.empty()) {
         panel_->measured->setText(tr_("ruler_hint"));
         return canvas_->update();
@@ -396,10 +451,23 @@ void GridPage::draw_ruler(std::optional<GridCell> preview) {
         canvas_->strokes.push_back({middle(m.from), middle(m.to), kGold, 2.5});
         if (m.from != m.to || !ruler_from_) canvas_->notes.push_back({(middle(m.from) + middle(m.to)) / 2, tr_.numbers("ruler_short_grid", {{"d", n[0]}, {"px", n[1]}}), kGold});
     }
+    {
+        const QSignalBlocker quiet(panel_->measurements);
+        for (std::size_t k = 0; k < measured_.size(); ++k) {
+            const auto n = numbers(measured_[k]);
+            panel_->measurements->addItem(QString("#%1   %2").arg(k + 1).arg(tr_.numbers("ruler_short_grid", {{"d", n[0]}, {"px", n[1]}})));
+        }
+        panel_->measurements->setCurrentRow(measured_.empty() ? -1 : chosen_measure_ ? static_cast<int>(*chosen_measure_) + 1 : 0);
+    }
     if (ruler_from_ && !preview) {
         panel_->measured->setText(tr_("ruler_second"));
+    } else if (!ruler_from_ && !chosen_measure_) {  // all of them: every length, and their sum
+        QStringList rows;
+        for (std::size_t k = 0; k < measured_.size(); ++k) rows << panel_->measurements->item(static_cast<int>(k) + 1)->text();
+        rows << tr_.numbers("ruler_total", {{"d", sum}, {"n", static_cast<double>(measured_.size())}});
+        panel_->measured->setText(rows.join("\n"));
     } else {
-        const auto n = numbers(all.back());
+        const auto n = numbers(ruler_from_ ? all.back() : measured_[*chosen_measure_]);
         const auto whole = [](double v) { return (v >= 0 ? "+" : "") + QString::number(v, 'f', 0); };
         QString text = tr_.numbers("ruler_detail_grid", {{"d", n[0]}, {"px", n[1]}, {"dx", n[2]}, {"dy", n[3]}}).replace("{dc:+d}", whole(n[4])).replace("{dr:+d}", whole(n[5]));
         if (all.size() > 1) text += "\n" + tr_.numbers("ruler_total", {{"d", sum}, {"n", static_cast<double>(all.size())}});

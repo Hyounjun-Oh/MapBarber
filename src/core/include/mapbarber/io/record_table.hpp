@@ -5,6 +5,7 @@
 // the file held coordinates only (text, .npy), kept as float64.
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -25,6 +26,14 @@ struct Field {
     std::uint32_t count = 1;  // more than 1 for PCD array fields (normals, histograms)
     std::size_t offset = 0;   // filled in by the table
     std::size_t bytes() const noexcept { return size_of(type) * count; }
+};
+
+// What a LAS file said beyond its points (Python: the record array's "las" metadata), so that saving keeps it.
+struct LasLayout {
+    std::string version = "1.4";
+    int format = 6;
+    std::array<double, 3> scales{0.001, 0.001, 0.001};
+    std::array<double, 3> offsets{0.0, 0.0, 0.0};
 };
 
 struct PcdLayout {
@@ -77,6 +86,7 @@ public:
 
     bool synthetic = false;
     std::optional<PcdLayout> pcd;
+    std::optional<LasLayout> las;
     std::optional<std::vector<std::string>> ply_elements;  // other PLY elements the file held (faces, …)
 
 private:
@@ -102,7 +112,8 @@ struct Labels {
 // The class and object of every point stored in the table's own fields; empty buffers when it has none.
 Labels table_labels(const RecordTable& table);
 // A copy of the table carrying the labels: existing label fields are filled in, missing ones are added
-// (label as uint16; instance as uint32, only when some object number is not 0).
+// (label as uint16; instance as uint32, only when some object number is not 0). A LAS classification field gets 1,
+// "unclassified", for a class it cannot hold.
 RecordTable with_labels(const RecordTable& table, std::span<const std::uint16_t> cls, std::span<const std::uint32_t> inst);
 
 }  // namespace mapbarber::io

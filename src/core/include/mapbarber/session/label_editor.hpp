@@ -75,6 +75,9 @@ public:
     Rule rule = Rule::Unlabeled;
     std::uint16_t rule_class = 1;
     std::set<std::uint16_t> locked, hidden;         // classes; hidden points are neither selected nor labeled
+    // Labels go on the points of this frame only (an index into the document), else on every frame shown; clearing
+    // labels is not held back by it.
+    std::optional<std::size_t> paint_frame;
     // Off while editing points: then classes neither protect nor hide anything.
     bool labeling = true;
     // What is shown of the points, in world coordinates; the rest leaves the selection and stays as it is.
@@ -141,7 +144,8 @@ public:
     using Progress = std::function<void(std::size_t done, std::size_t total)>;
     // Labels of what does not move (every class but the ignored ones), from the frames shown to all others, as
     // suggestions for points within `radius`.
-    Carried propagate(double radius, const Progress& progress = {});
+    // `stop` true: the frames done so far keep their suggestions, the rest are left as they are.
+    Carried propagate(double radius, const Progress& progress = {}, const std::function<bool()>& stop = {});
     // Labels of a file, or of a folder holding one label file per frame (.label, .npz, .npy, .txt), for example a
     // model's: suggestions for points that have no label yet. Files of another length are passed over.
     Carried import_labels(const std::filesystem::path& path, const Progress& progress = {});
@@ -192,6 +196,12 @@ public:
     // Labels, boxes and classes of a sequence into its work folder; of a single file beside it, the file itself
     // untouched (inside: into the file when its format holds labels). Throws on failure, naming the file.
     void save(bool inside = false);
+    // The labels beside a single cloud, the cloud file untouched. False, with nothing written, once points were deleted:
+    // the labels would no longer fit the file. A sequence saves as save() does.
+    bool save_labels_only();
+    // The boxes of the frames shown in world coordinates, as the Python version's "Export boxes…" writes them:
+    // {"boxes": [{class, name, instance, center, size, yaw, points}]}, numbers rounded to six decimals.
+    nlohmann::ordered_json boxes_shown() const;
 
     // Deletes points of a single cloud (frames of a sequence are never changed: std::logic_error). They only count as
     // gone: undoing brings them back, also after saving.
