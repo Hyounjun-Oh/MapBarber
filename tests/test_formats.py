@@ -122,3 +122,23 @@ def test_xyz_text_with_colours(tmp_path):
     plain = tmp_path / "plain.xyz"
     plain.write_text("0 0 0\n1 2 3 7\n")
     assert formats.read_cloud(str(plain))[1] is None
+
+
+def test_arrays_with_more_than_three_columns_keep_their_rows_together(tmp_path):
+    rows = np.array([[1, 2, 3, 0.1], [4, 5, 6, 0.2], [7, 8, 9, 0.3]], np.float32)  # 12 values: also divisible by three
+    np.save(tmp_path / "a.npy", rows)
+    xyz, table = formats.read_cloud(tmp_path / "a.npy")
+    assert xyz.tolist() == rows[:, :3].tolist()
+    assert table["intensity"].tolist() == rows[:, 3].tolist()
+    np.savez(tmp_path / "b.npz", points=rows)
+    assert formats.read_cloud(tmp_path / "b.npz")[0].tolist() == rows[:, :3].tolist()
+    wide = np.arange(1, 13, dtype=np.float64)
+    np.save(tmp_path / "c.npy", wide.reshape(1, 2, 6))  # an organised cloud: the last axis is what a point has
+    xyz, table = formats.read_cloud(tmp_path / "c.npy")
+    assert xyz.tolist() == [[1, 2, 3], [7, 8, 9]] and "column_6" in table.dtype.names
+    np.save(tmp_path / "d.npy", wide)  # one long row, as before
+    assert len(formats.read_cloud(tmp_path / "d.npy")[0]) == 4
+    np.save(tmp_path / "e.npy", wide.reshape(6, 2))
+    with pytest.raises(ValueError):
+        formats.read_cloud(tmp_path / "e.npy")
+
