@@ -1,0 +1,67 @@
+{
+ "presets": {
+  "indoor": "# MapBarber label classes\nclasses:\n  - {id: 1, name: \"floor\", color: [44, 83, 178], role: free, soft: false}\n  - {id: 2, name: \"wall\", color: [127, 210, 10], role: obstacle, soft: false}\n  - {id: 3, name: \"ceiling\", color: [242, 109, 225], role: ignore, soft: false}\n  - {id: 4, name: \"door\", color: [44, 178, 156], role: obstacle, soft: false}\n  - {id: 5, name: \"furniture\", color: [210, 118, 10], role: obstacle, soft: false}\n  - {id: 6, name: \"machine\", color: [142, 109, 242], role: obstacle, soft: false}\n  - {id: 7, name: \"person\", color: [50, 178, 44], role: ignore, soft: true}\n  - {id: 8, name: \"moving object\", color: [210, 10, 77], role: ignore, soft: false}\n  - {id: 9, name: \"noise\", color: [109, 192, 242], role: ignore, soft: false}\n",
+  "semantickitti": "# MapBarber label classes\nclasses:\n  - {id: 1, name: \"outlier\", color: [44, 83, 178], role: ignore, soft: false}\n  - {id: 10, name: \"car\", color: [167, 178, 44], role: obstacle, soft: false}\n  - {id: 11, name: \"bicycle\", color: [168, 10, 210], role: obstacle, soft: false}\n  - {id: 13, name: \"bus\", color: [178, 72, 44], role: obstacle, soft: false}\n  - {id: 15, name: \"motorcycle\", color: [159, 242, 109], role: obstacle, soft: false}\n  - {id: 16, name: \"on-rails\", color: [178, 44, 134], role: obstacle, soft: false}\n  - {id: 18, name: \"truck\", color: [242, 208, 109], role: obstacle, soft: false}\n  - {id: 20, name: \"other-vehicle\", color: [10, 210, 43], role: obstacle, soft: false}\n  - {id: 30, name: \"person\", color: [109, 209, 242], role: ignore, soft: true}\n  - {id: 31, name: \"bicyclist\", color: [178, 172, 44], role: ignore, soft: true}\n  - {id: 32, name: \"motorcyclist\", color: [142, 10, 210], role: ignore, soft: true}\n  - {id: 40, name: \"road\", color: [88, 44, 178], role: free, soft: false}\n  - {id: 44, name: \"parking\", color: [178, 210, 10], role: free, soft: false}\n  - {id: 48, name: \"sidewalk\", color: [109, 109, 242], role: free, soft: false}\n  - {id: 49, name: \"other-ground\", color: [84, 178, 44], role: free, soft: false}\n  - {id: 50, name: \"building\", color: [210, 10, 128], role: obstacle, soft: false}\n  - {id: 51, name: \"fence\", color: [109, 226, 242], role: obstacle, soft: false}\n  - {id: 52, name: \"other-structure\", color: [178, 155, 44], role: obstacle, soft: false}\n  - {id: 60, name: \"lane-marking\", color: [242, 174, 109], role: free, soft: false}\n  - {id: 70, name: \"vegetation\", color: [101, 178, 44], role: obstacle, soft: false}\n  - {id: 71, name: \"trunk\", color: [210, 10, 153], role: obstacle, soft: false}\n  - {id: 72, name: \"terrain\", color: [109, 242, 241], role: free, soft: false}\n  - {id: 80, name: \"pole\", color: [10, 210, 141], role: obstacle, soft: false}\n  - {id: 81, name: \"traffic-sign\", color: [242, 157, 109], role: obstacle, soft: false}\n  - {id: 99, name: \"other-object\", color: [227, 242, 109], role: obstacle, soft: false}\n  - {id: 252, name: \"moving-car\", color: [171, 109, 242], role: ignore, soft: false}\n  - {id: 253, name: \"moving-bicyclist\", color: [44, 178, 68], role: ignore, soft: true}\n  - {id: 254, name: \"moving-person\", color: [210, 10, 33], role: ignore, soft: true}\n  - {id: 255, name: \"moving-motorcyclist\", color: [109, 163, 242], role: ignore, soft: true}\n  - {id: 256, name: \"moving-on-rails\", color: [138, 178, 44], role: ignore, soft: false}\n  - {id: 257, name: \"moving-bus\", color: [210, 10, 208], role: ignore, soft: false}\n  - {id: 258, name: \"moving-truck\", color: [109, 242, 204], role: ignore, soft: false}\n  - {id: 259, name: \"moving-other-vehicle\", color: [178, 101, 44], role: ignore, soft: false}\n",
+  "las": "# MapBarber label classes\nclasses:\n  - {id: 1, name: \"unassigned\", color: [44, 83, 178], role: ignore, soft: false}\n  - {id: 2, name: \"ground\", color: [127, 210, 10], role: free, soft: false}\n  - {id: 3, name: \"low vegetation\", color: [242, 109, 225], role: obstacle, soft: false}\n  - {id: 4, name: \"medium vegetation\", color: [44, 178, 156], role: obstacle, soft: false}\n  - {id: 5, name: \"high vegetation\", color: [210, 118, 10], role: obstacle, soft: false}\n  - {id: 6, name: \"building\", color: [142, 109, 242], role: obstacle, soft: false}\n  - {id: 7, name: \"low noise\", color: [50, 178, 44], role: ignore, soft: false}\n  - {id: 9, name: \"water\", color: [109, 192, 242], role: obstacle, soft: false}\n  - {id: 10, name: \"rail\", color: [167, 178, 44], role: obstacle, soft: false}\n  - {id: 11, name: \"road surface\", color: [168, 10, 210], role: free, soft: false}\n  - {id: 13, name: \"wire guard\", color: [178, 72, 44], role: obstacle, soft: false}\n  - {id: 14, name: \"wire conductor\", color: [10, 27, 210], role: obstacle, soft: false}\n  - {id: 15, name: \"transmission tower\", color: [159, 242, 109], role: obstacle, soft: false}\n  - {id: 16, name: \"wire connector\", color: [178, 44, 134], role: obstacle, soft: false}\n  - {id: 17, name: \"bridge deck\", color: [10, 202, 210], role: obstacle, soft: false}\n  - {id: 18, name: \"high noise\", color: [242, 208, 109], role: ignore, soft: false}\n",
+  "blank": "# MapBarber label classes\nclasses:\n"
+ },
+ "shades": {
+  "1": [
+   44,
+   83,
+   178
+  ],
+  "2": [
+   127,
+   210,
+   10
+  ],
+  "3": [
+   242,
+   109,
+   225
+  ],
+  "7": [
+   50,
+   178,
+   44
+  ],
+  "10": [
+   167,
+   178,
+   44
+  ],
+  "40": [
+   88,
+   44,
+   178
+  ],
+  "255": [
+   109,
+   163,
+   242
+  ],
+  "1000": [
+   178,
+   71,
+   44
+  ],
+  "65535": [
+   242,
+   109,
+   222
+  ]
+ },
+ "roles": {
+  "Road surface": "free",
+  "ground": "free",
+  "moving-car": "ignore",
+  "Pedestrian": "obstacle",
+  "car": "obstacle",
+  "lane-marking": "free",
+  "unassigned": "ignore",
+  "pole": "obstacle"
+ },
+ "custom_reread": "# MapBarber label classes\nclasses:\n  - {id: 5, name: \"shelf \\\"A\\\" \\\\ back\", color: [10, 20, 30], role: free, wins: true, soft: false}\n  - {id: 7, name: \"보행자\", color: [50, 178, 44], role: obstacle, soft: false}\n  - {id: 300, name: \"cyclist\", color: [109, 242, 170], role: ignore, soft: true}\n",
+ "config_read": "# MapBarber label classes\nclasses:\n  - {id: 10, name: \"car\", color: [100, 150, 245], role: obstacle, soft: false}\n  - {id: 40, name: \"road\", color: [255, 0, 255], role: free, soft: false}\n  - {id: 80, name: \"pole\", color: [10, 210, 141], role: obstacle, soft: false}\n"
+}

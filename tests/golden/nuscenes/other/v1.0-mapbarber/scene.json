@@ -1,0 +1,11 @@
+[
+{
+"token": "cef3443efd1f45e1ff6a0a44d0fc5055",
+"log_token": "c3889ff163a91d407135754628c101e6",
+"nbr_samples": 3,
+"first_sample_token": "f5da8d6637664a74fbeaba944a1d9e3e",
+"last_sample_token": "5f815b324c13ff61d5b181d7c4e7ba4e",
+"name": "KITTI-raw-2011_09_26_drive_0001_sync",
+"description": "written by MapBarber"
+}
+]

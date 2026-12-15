@@ -1,10 +1,4 @@
-.venv/
-__pycache__/
-*.pyc
-*.egg-info/
 build/
-dist/
-.pytest_cache/
-*.bak_*
-demo/large/
-!demo/*.bak_*
+.cache/
+compile_commands.json
+__pycache__/

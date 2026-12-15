@@ -1,0 +1,39 @@
+{
+ "read": {
+  "broken_truncated.bt": {
+   "error": "the octree data ends early or is malformed; the file is truncated or damaged"
+  },
+  "office_color.ot": {
+   "resolution": 0.05,
+   "occupied": 123596,
+   "free_cells": 0,
+   "tree_id": "ColorOcTree"
+  },
+  "office_octomap.bt": {
+   "resolution": 0.05,
+   "occupied": 123596,
+   "free_cells": 0,
+   "tree_id": "OcTree"
+  },
+  "office_octomap_with_free.bt": {
+   "resolution": 0.05,
+   "occupied": 123596,
+   "free_cells": 607703,
+   "tree_id": "OcTree"
+  },
+  "room.bt": {
+   "resolution": 0.05,
+   "occupied": 36423,
+   "free_cells": 0,
+   "tree_id": "OcTree"
+  }
+ },
+ "write": {
+  "room_written.bt": {
+   "resolution": 0.05
+  },
+  "small_written.bt": {
+   "resolution": 0.1
+  }
+ }
+}

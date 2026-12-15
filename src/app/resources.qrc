@@ -1,0 +1,126 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="locales/en.json">../../share/locales/en.json</file>
+        <file alias="locales/ko.json">../../share/locales/ko.json</file>
+        <file alias="locales/ja.json">../../share/locales/ja.json</file>
+        <file alias="locales/zh.json">../../share/locales/zh.json</file>
+        <file alias="locales/de.json">../../share/locales/de.json</file>
+        <file alias="locales/es.json">../../share/locales/es.json</file>
+        <file alias="locales/cpp.json">../../share/locales/cpp.json</file>
+        <file alias="fonts/kr.otf">../../share/fonts/NotoSansCJKkr-interface.otf</file>
+        <file alias="fonts/jp.otf">../../share/fonts/NotoSansCJKjp-interface.otf</file>
+        <file alias="fonts/sc.otf">../../share/fonts/NotoSansCJKsc-interface.otf</file>
+        <file alias="icon.png">../../share/icons/mapbarber.png</file>
+        <file alias="icons/button_export_boxes.png">../../share/icons/button_export_boxes.png</file>
+
+        <file alias="icons/button_frames_show.png">../../share/icons/button_frames_show.png</file>
+
+        <file alias="icons/button_labels_save.png">../../share/icons/button_labels_save.png</file>
+
+        <file alias="icons/button_list_save.png">../../share/icons/button_list_save.png</file>
+
+        <file alias="icons/button_poses.png">../../share/icons/button_poses.png</file>
+
+        <file alias="icons/button_poses_off.png">../../share/icons/button_poses_off.png</file>
+
+        <file alias="icons/button_solo.png">../../share/icons/button_solo.png</file>
+
+        <file alias="icons/kind_cloud.png">../../share/icons/kind_cloud.png</file>
+
+        <file alias="icons/kind_grid.png">../../share/icons/kind_grid.png</file>
+
+        <file alias="icons/kind_voxel.png">../../share/icons/kind_voxel.png</file>
+
+        <file alias="icons/lock.png">../../share/icons/lock.png</file>
+
+
+        <file alias="icons/shield.png">../../share/icons/shield.png</file>
+
+
+        <file alias="icons/bbox.png">../../share/icons/bbox.png</file>
+        <file alias="icons/box.png">../../share/icons/box.png</file>
+        <file alias="icons/brush.png">../../share/icons/brush.png</file>
+        <file alias="icons/button_absorb.png">../../share/icons/button_absorb.png</file>
+        <file alias="icons/button_accept_all.png">../../share/icons/button_accept_all.png</file>
+        <file alias="icons/button_apply.png">../../share/icons/button_apply.png</file>
+        <file alias="icons/button_auto_box.png">../../share/icons/button_auto_box.png</file>
+        <file alias="icons/button_box_around_selection.png">../../share/icons/button_box_around_selection.png</file>
+        <file alias="icons/button_box_delete.png">../../share/icons/button_box_delete.png</file>
+        <file alias="icons/button_box_erase_in.png">../../share/icons/button_box_erase_in.png</file>
+        <file alias="icons/button_box_erase_out.png">../../share/icons/button_box_erase_out.png</file>
+        <file alias="icons/button_box_fill.png">../../share/icons/button_box_fill.png</file>
+        <file alias="icons/button_box_fit.png">../../share/icons/button_box_fit.png</file>
+        <file alias="icons/button_box_select.png">../../share/icons/button_box_select.png</file>
+        <file alias="icons/button_boxes_all.png">../../share/icons/button_boxes_all.png</file>
+        <file alias="icons/button_class_edit.png">../../share/icons/button_class_edit.png</file>
+        <file alias="icons/button_class_remove.png">../../share/icons/button_class_remove.png</file>
+        <file alias="icons/button_clear_selection.png">../../share/icons/button_clear_selection.png</file>
+        <file alias="icons/button_conflict.png">../../share/icons/button_conflict.png</file>
+        <file alias="icons/button_doubt.png">../../share/icons/button_doubt.png</file>
+        <file alias="icons/button_export.png">../../share/icons/button_export.png</file>
+        <file alias="icons/button_fill_gaps.png">../../share/icons/button_fill_gaps.png</file>
+        <file alias="icons/button_ground_others.png">../../share/icons/button_ground_others.png</file>
+        <file alias="icons/button_ground_select.png">../../share/icons/button_ground_select.png</file>
+        <file alias="icons/button_islands_pick.png">../../share/icons/button_islands_pick.png</file>
+        <file alias="icons/button_label_islands.png">../../share/icons/button_label_islands.png</file>
+        <file alias="icons/button_labels_open.png">../../share/icons/button_labels_open.png</file>
+        <file alias="icons/button_leftovers.png">../../share/icons/button_leftovers.png</file>
+        <file alias="icons/button_merge.png">../../share/icons/button_merge.png</file>
+        <file alias="icons/button_mixed.png">../../share/icons/button_mixed.png</file>
+        <file alias="icons/button_next_area.png">../../share/icons/button_next_area.png</file>
+        <file alias="icons/button_outliers.png">../../share/icons/button_outliers.png</file>
+        <file alias="icons/button_propagate.png">../../share/icons/button_propagate.png</file>
+        <file alias="icons/button_refit.png">../../share/icons/button_refit.png</file>
+        <file alias="icons/button_reject_all.png">../../share/icons/button_reject_all.png</file>
+        <file alias="icons/button_retrack.png">../../share/icons/button_retrack.png</file>
+        <file alias="icons/button_ruler_clear.png">../../share/icons/button_ruler_clear.png</file>
+        <file alias="icons/button_select_class.png">../../share/icons/button_select_class.png</file>
+        <file alias="icons/button_show_all.png">../../share/icons/button_show_all.png</file>
+        <file alias="icons/button_slice_flip.png">../../share/icons/button_slice_flip.png</file>
+        <file alias="icons/button_slice_restore.png">../../share/icons/button_slice_restore.png</file>
+        <file alias="icons/button_sparse.png">../../share/icons/button_sparse.png</file>
+        <file alias="icons/button_speckles_clear.png">../../share/icons/button_speckles_clear.png</file>
+        <file alias="icons/button_split.png">../../share/icons/button_split.png</file>
+        <file alias="icons/button_strays.png">../../share/icons/button_strays.png</file>
+        <file alias="icons/button_tag_clear.png">../../share/icons/button_tag_clear.png</file>
+        <file alias="icons/button_thin_out.png">../../share/icons/button_thin_out.png</file>
+        <file alias="icons/button_track_backward.png">../../share/icons/button_track_backward.png</file>
+        <file alias="icons/button_track_forward.png">../../share/icons/button_track_forward.png</file>
+        <file alias="icons/button_trim.png">../../share/icons/button_trim.png</file>
+        <file alias="icons/button_unsplit.png">../../share/icons/button_unsplit.png</file>
+        <file alias="icons/display.png">../../share/icons/display.png</file>
+        <file alias="icons/downsample.png">../../share/icons/downsample.png</file>
+        <file alias="icons/frames.png">../../share/icons/frames.png</file>
+        <file alias="icons/ground.png">../../share/icons/ground.png</file>
+        <file alias="icons/instances.png">../../share/icons/instances.png</file>
+        <file alias="icons/islands.png">../../share/icons/islands.png</file>
+        <file alias="icons/labels.png">../../share/icons/labels.png</file>
+        <file alias="icons/map_info.png">../../share/icons/map_info.png</file>
+        <file alias="icons/noise_filters.png">../../share/icons/noise_filters.png</file>
+        <file alias="icons/open.png">../../share/icons/open.png</file>
+        <file alias="icons/paint_with.png">../../share/icons/paint_with.png</file>
+        <file alias="icons/rectangle.png">../../share/icons/rectangle.png</file>
+        <file alias="icons/redo.png">../../share/icons/redo.png</file>
+        <file alias="icons/review.png">../../share/icons/review.png</file>
+        <file alias="icons/role_add.png">../../share/icons/role_add.png</file>
+        <file alias="icons/role_danger.png">../../share/icons/role_danger.png</file>
+        <file alias="icons/ruler.png">../../share/icons/ruler.png</file>
+        <file alias="icons/save.png">../../share/icons/save.png</file>
+        <file alias="icons/slice.png">../../share/icons/slice.png</file>
+        <file alias="icons/smart.png">../../share/icons/smart.png</file>
+        <file alias="icons/speckles.png">../../share/icons/speckles.png</file>
+        <file alias="icons/tool_add.png">../../share/icons/tool_add.png</file>
+        <file alias="icons/tool_delete.png">../../share/icons/tool_delete.png</file>
+        <file alias="icons/tool_fill.png">../../share/icons/tool_fill.png</file>
+        <file alias="icons/tool_label.png">../../share/icons/tool_label.png</file>
+        <file alias="icons/tool_line.png">../../share/icons/tool_line.png</file>
+        <file alias="icons/tool_measure.png">../../share/icons/tool_measure.png</file>
+        <file alias="icons/tool_pen.png">../../share/icons/tool_pen.png</file>
+        <file alias="icons/tool_rectangle.png">../../share/icons/tool_rectangle.png</file>
+        <file alias="icons/tool_select.png">../../share/icons/tool_select.png</file>
+        <file alias="icons/tool_smart.png">../../share/icons/tool_smart.png</file>
+        <file alias="icons/tool_view.png">../../share/icons/tool_view.png</file>
+        <file alias="icons/undo.png">../../share/icons/undo.png</file>
+        <file alias="icons/visible_range.png">../../share/icons/visible_range.png</file>
+    </qresource>
+</RCC>

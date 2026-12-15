@@ -1,0 +1,194 @@
+[
+{
+"token": "f434109a593b7bcdd4db694b3f2ccc3d",
+"name": "noise",
+"description": "",
+"index": 0
+},
+{
+"token": "0cddc39f8ba7008001c65b78d13e8558",
+"name": "animal",
+"description": "",
+"index": 1
+},
+{
+"token": "4dacb6a19271e91a44444077f10f9f8f",
+"name": "human.pedestrian.adult",
+"description": "",
+"index": 2
+},
+{
+"token": "954a4609c10d8b89c0aa1fe8f7c6c3ef",
+"name": "human.pedestrian.child",
+"description": "",
+"index": 3
+},
+{
+"token": "42ede0adde2499b416cfff6962d9fc1a",
+"name": "human.pedestrian.construction_worker",
+"description": "",
+"index": 4
+},
+{
+"token": "6685636d9c629c0135211344316e3ef8",
+"name": "human.pedestrian.personal_mobility",
+"description": "",
+"index": 5
+},
+{
+"token": "4a7c3adc17eb0d6e0984c29eeb6a73d7",
+"name": "human.pedestrian.police_officer",
+"description": "",
+"index": 6
+},
+{
+"token": "c8599566bec352f64fb02a57aea37ae2",
+"name": "human.pedestrian.stroller",
+"description": "",
+"index": 7
+},
+{
+"token": "d58d50f8dd14ca78b200581ca78ff0ec",
+"name": "human.pedestrian.wheelchair",
+"description": "",
+"index": 8
+},
+{
+"token": "d244f380aab97124799f7547f9640bc8",
+"name": "movable_object.barrier",
+"description": "",
+"index": 9
+},
+{
+"token": "73db54e6a34b6346d849a0c30db9de68",
+"name": "movable_object.debris",
+"description": "",
+"index": 10
+},
+{
+"token": "d377aa9e7c107029266a65b84a99302b",
+"name": "movable_object.pushable_pullable",
+"description": "",
+"index": 11
+},
+{
+"token": "12e13f07689e788e81f2759f25fe8f26",
+"name": "movable_object.trafficcone",
+"description": "",
+"index": 12
+},
+{
+"token": "558ff4c29bcc523424201e5ca4d4cffe",
+"name": "static_object.bicycle_rack",
+"description": "",
+"index": 13
+},
+{
+"token": "2260647ffcb58e09b31ab7d83ecc7ae6",
+"name": "vehicle.bicycle",
+"description": "",
+"index": 14
+},
+{
+"token": "bbffad26fff3e17ffa17e1d5f313e449",
+"name": "vehicle.bus.bendy",
+"description": "",
+"index": 15
+},
+{
+"token": "1765547ef4071dbd3960ea3f85471298",
+"name": "vehicle.bus.rigid",
+"description": "",
+"index": 16
+},
+{
+"token": "a690508bef9a8be1bd398bd8a283995b",
+"name": "vehicle.car",
+"description": "",
+"index": 17
+},
+{
+"token": "ca4fed675379adae30efb21a91948fdb",
+"name": "vehicle.construction",
+"description": "",
+"index": 18
+},
+{
+"token": "5078a697b8235c0c0e6b761eb314743f",
+"name": "vehicle.emergency.ambulance",
+"description": "",
+"index": 19
+},
+{
+"token": "b0ca25932c4b482c8b2496b76dee7f06",
+"name": "vehicle.emergency.police",
+"description": "",
+"index": 20
+},
+{
+"token": "f7bd9d59633ae69cb9bc61fa06f529fc",
+"name": "vehicle.motorcycle",
+"description": "",
+"index": 21
+},
+{
+"token": "6e2cb1571843007c0552d94d569928a5",
+"name": "vehicle.trailer",
+"description": "",
+"index": 22
+},
+{
+"token": "928ea3a170f59af3bfbc6486be9c42cc",
+"name": "vehicle.truck",
+"description": "",
+"index": 23
+},
+{
+"token": "9a874c2ef838ba5a4fd2d3804f8ada6c",
+"name": "flat.driveable_surface",
+"description": "",
+"index": 24
+},
+{
+"token": "d22b15f712022b9e2d0ac3e954a92d73",
+"name": "flat.other",
+"description": "",
+"index": 25
+},
+{
+"token": "5090375fb1cb5afcb40fc0cffc848439",
+"name": "flat.sidewalk",
+"description": "",
+"index": 26
+},
+{
+"token": "56df7b1c705c082dacdfc5d90b5ce0bc",
+"name": "flat.terrain",
+"description": "",
+"index": 27
+},
+{
+"token": "f0db206708cdf1b8877e229e6a672fd0",
+"name": "static.manmade",
+"description": "",
+"index": 28
+},
+{
+"token": "5be21530afc2484eb27c4b2083fdd181",
+"name": "static.other",
+"description": "",
+"index": 29
+},
+{
+"token": "13c9e954c1353065cd7c0b1e93d24eea",
+"name": "static.vegetation",
+"description": "",
+"index": 30
+},
+{
+"token": "7be559cc783b28e1ec12c03123941997",
+"name": "vehicle.ego",
+"description": "",
+"index": 31
+}
+]

@@ -1,0 +1,245 @@
+[
+{
+"token": "d53df6a499c3ae2d76b55999cc057e2c",
+"sample_token": "f5da8d6637664a74fbeaba944a1d9e3e",
+"instance_token": "6f86be93870279cbf1639ab1fe4e0339",
+"visibility_token": "",
+"attribute_tokens": [],
+"translation": [
+-3.000000000000001,
+4.0,
+-0.9999999999999998
+],
+"size": [
+0.5,
+0.5,
+1.0
+],
+"rotation": [
+0.8253356149096782,
+-4.462982620699099e-19,
+1.9092132769237057e-19,
+0.5646424733950355
+],
+"prev": "",
+"next": "",
+"num_lidar_pts": 0,
+"num_radar_pts": 0
+},
+{
+"token": "619a10daa8c4c4647279278e263b9dab",
+"sample_token": "f5da8d6637664a74fbeaba944a1d9e3e",
+"instance_token": "0de043ac5e2fbf413b9dd77256506a57",
+"visibility_token": "",
+"attribute_tokens": [],
+"translation": [
+1.0000000000000002,
+2.0,
+-0.49999999999999983
+],
+"size": [
+1.8,
+4.0,
+1.5
+],
+"rotation": [
+1.0,
+-3.5637851671562043e-19,
+5.601955703395266e-21,
+-1.2198374278102699e-20
+],
+"prev": "",
+"next": "",
+"num_lidar_pts": 0,
+"num_radar_pts": 0
+},
+{
+"token": "e9649a451c7e5fc1a64c4591bfe5ff1d",
+"sample_token": "f5da8d6637664a74fbeaba944a1d9e3e",
+"instance_token": "0103c0426a8063317c0a809743260075",
+"visibility_token": "",
+"attribute_tokens": [],
+"translation": [
+5.000000000000001,
+5.0,
+-0.7999999999999998
+],
+"size": [
+0.6,
+0.6,
+1.8
+],
+"rotation": [
+1.0,
+-3.5637851671562043e-19,
+5.601955703395266e-21,
+-1.2198374278102699e-20
+],
+"prev": "",
+"next": "4ecfc37eaff5d58c3e6deaf5200a333e",
+"num_lidar_pts": 0,
+"num_radar_pts": 0
+},
+{
+"token": "f05c079ede5a2da58e945b732a2eaa41",
+"sample_token": "244cbc90f69965c1f1008368f8557b37",
+"instance_token": "616ae9efdb4e0ca83d2751adb1019eb6",
+"visibility_token": "",
+"attribute_tokens": [],
+"translation": [
+11.53061036819984,
+1.2601458690885212,
+-0.7275902133639583
+],
+"size": [
+1.6,
+4.0,
+1.5
+],
+"rotation": [
+0.9999375010677005,
+2.579693879069224e-05,
+-0.004847436678374404,
+0.010074504982863263
+],
+"prev": "",
+"next": "294504afe67e9f4d132b64251e577a28",
+"num_lidar_pts": 0,
+"num_radar_pts": 0
+},
+{
+"token": "03866519173bc0adf0bce684c7c0a0f2",
+"sample_token": "244cbc90f69965c1f1008368f8557b37",
+"instance_token": "bd1193af36c8f377a7b32725a0e26fdb",
+"visibility_token": "",
+"attribute_tokens": [],
+"translation": [
+3.528248074763816,
+1.0988986941140375,
+-0.35516966551206935
+],
+"size": [
+1.8,
+4.0,
+1.5
+],
+"rotation": [
+0.9939362063265974,
+-0.0004582681409542087,
+-0.004825795078874873,
+0.10985135158594522
+],
+"prev": "",
+"next": "",
+"num_lidar_pts": 0,
+"num_radar_pts": 0
+},
+{
+"token": "4ecfc37eaff5d58c3e6deaf5200a333e",
+"sample_token": "244cbc90f69965c1f1008368f8557b37",
+"instance_token": "0103c0426a8063317c0a809743260075",
+"visibility_token": "",
+"attribute_tokens": [],
+"translation": [
+6.469962237743884,
+4.158776997426551,
+-0.6262094438333486
+],
+"size": [
+0.6,
+0.6,
+1.8
+],
+"rotation": [
+0.9999375010677005,
+2.579693879069224e-05,
+-0.004847436678374404,
+0.010074504982863263
+],
+"prev": "e9649a451c7e5fc1a64c4591bfe5ff1d",
+"next": "0ddd28944cdadf3d432b581f3fe36b8b",
+"num_lidar_pts": 0,
+"num_radar_pts": 0
+},
+{
+"token": "294504afe67e9f4d132b64251e577a28",
+"sample_token": "5f815b324c13ff61d5b181d7c4e7ba4e",
+"instance_token": "616ae9efdb4e0ca83d2751adb1019eb6",
+"visibility_token": "",
+"attribute_tokens": [],
+"translation": [
+14.054831255864707,
+0.5598089839576217,
+-0.48578785419193576
+],
+"size": [
+1.6,
+4.0,
+1.5
+],
+"rotation": [
+0.9974936376761541,
+-0.0003330713435867957,
+-0.009688815592258046,
+0.07008893430127447
+],
+"prev": "f05c079ede5a2da58e945b732a2eaa41",
+"next": "",
+"num_lidar_pts": 0,
+"num_radar_pts": 0
+},
+{
+"token": "2f3727f2a0cc15ed739cb8585fe0c6a2",
+"sample_token": "5f815b324c13ff61d5b181d7c4e7ba4e",
+"instance_token": "e9dd689f6e2363a20f147e85a978e5ae",
+"visibility_token": "",
+"attribute_tokens": [],
+"translation": [
+6.054110253477347,
+0.237241906362395,
+-0.19097620494228368
+],
+"size": [
+1.8,
+4.0,
+1.5
+],
+"rotation": [
+0.9758188999103529,
+-0.0017772099307857444,
+-0.009530247056365624,
+0.21836549748901088
+],
+"prev": "",
+"next": "",
+"num_lidar_pts": 0,
+"num_radar_pts": 0
+},
+{
+"token": "0ddd28944cdadf3d432b581f3fe36b8b",
+"sample_token": "5f815b324c13ff61d5b181d7c4e7ba4e",
+"instance_token": "0103c0426a8063317c0a809743260075",
+"visibility_token": "",
+"attribute_tokens": [],
+"translation": [
+7.93706023427495,
+3.3155780881713257,
+-0.4524063745868906
+],
+"size": [
+0.6,
+0.6,
+1.8
+],
+"rotation": [
+0.9997500170828264,
+0.0001515839003830215,
+-0.00969335372429032,
+0.02014743802038512
+],
+"prev": "4ecfc37eaff5d58c3e6deaf5200a333e",
+"next": "",
+"num_lidar_pts": 0,
+"num_radar_pts": 0
+}
+]

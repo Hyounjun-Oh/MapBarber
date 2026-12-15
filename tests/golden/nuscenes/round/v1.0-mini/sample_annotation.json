@@ -1,0 +1,60 @@
+[
+{
+"token": "a0",
+"sample_token": "t0",
+"instance_token": "i-car",
+"visibility_token": "4",
+"attribute_tokens": [
+"a-parked"
+],
+"translation": [
+110.0,
+55.0,
+1.0
+],
+"size": [
+1.9,
+4.5,
+1.6
+],
+"rotation": [
+0.7933533402912352,
+0.0,
+0.0,
+0.6087614290087207
+],
+"prev": "",
+"next": "a1",
+"num_lidar_pts": 0,
+"num_radar_pts": 3
+},
+{
+"token": "a1",
+"sample_token": "t1",
+"instance_token": "i-car",
+"visibility_token": "4",
+"attribute_tokens": [
+"a-parked"
+],
+"translation": [
+110.0,
+55.0,
+1.0
+],
+"size": [
+1.9,
+4.5,
+1.6
+],
+"rotation": [
+0.7933533402912352,
+0.0,
+0.0,
+0.6087614290087207
+],
+"prev": "a0",
+"next": "",
+"num_lidar_pts": 3,
+"num_radar_pts": 3
+}
+]

@@ -1,64 +1,103 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/logo-dark.svg">
-    <img src="docs/media/logo-light.svg" alt="MapBarber — a barbershop for robot maps" width="560">
-  </picture>
-</p>
+# MapBarber
 
-<p align="center">
-  <b>English</b> · <a href="docs/i18n/README.ko.md">한국어</a> · <a href="docs/i18n/README.ja.md">日本語</a> · <a href="docs/i18n/README.zh.md">简体中文</a> · <a href="docs/i18n/README.de.md">Deutsch</a> · <a href="docs/i18n/README.es.md">Español</a>
-</p>
+**A barbershop for robot maps.** Clean, edit and label point clouds and LiDAR scan sequences, OctoMap voxel maps and ROS
+2D occupancy grids, in one window or from the command line. Written in C++20 with Qt 6 and its own OpenGL view, built
+around predictable memory use: a cloud of a hundred million points is on screen in two seconds.
 
-**A barbershop for robot maps.** Clean and edit OctoMap voxel maps, point clouds and ROS 2D occupancy grids — and, since 1.1, label point clouds and LiDAR scan sequences. Everything runs offline, in one window.
+This is version 2 of MapBarber. Version 1 was written in Python and lives on in the branch
+[`python-legacy`](https://github.com/Hyounjun-Oh/MapBarber/tree/python-legacy) ([below](#the-python-version)).
 
-[![tests](https://github.com/Hyounjun-Oh/MapBarber/actions/workflows/tests.yml/badge.svg)](https://github.com/Hyounjun-Oh/MapBarber/actions/workflows/tests.yml)
-![python](https://img.shields.io/badge/python-3.10%2B-blue)
-![license](https://img.shields.io/badge/license-MIT-green)
-![version](https://img.shields.io/badge/version-1.1.0-orange)
+![A street labeled in 16 frames: boxes made in one frame, followed through the others](docs/media/label.png)
 
-## Features
+What it does: **everything the Python version does.** Open point clouds (PCD, PLY,
+LAS/LAZ, .bin, text, .npy, .npz), folders of frames and KITTI / nuScenes / Argoverse 2 sequences; select with brush,
+rectangle or smart pick; label classes and
+objects; make 3D boxes and have them followed through the frames; review labels, carry them to other frames, import a
+model's, measure, and export SemanticKITTI, KITTI, nuScenes and OpenPCDet; undo, save. The same steps give the same
+labels as the Python version's editor. 154 KITTI-sized frames (20 million points) are on screen in 0.3 s with 149 MB
+of main memory (Python: 7 s, 2.4 GB). OctoMap files (.bt, .ot) and voxel archives open in an editor of their own:
+select, delete, add, slice, box, label; free space, occupancy values and colours of the file are kept. Seven million
+voxels are on screen in 0.9 s. Single clouds can be cleaned: eraser, box, slice, noise filters, thinning, ground;
+every field of the points left is saved. 2D occupancy grids (map_server .yaml with .pgm or .png) are painted with pen,
+line, rectangle and fill. Points become voxel maps, voxel maps become grids, grids become walls, and what was changed
+in a voxel map can be given back to the points it was made from. Unsaved work of every kind is kept in a safety
+copy and offered back after a crash; a file written over leaves a backup.
 
-![Voxel editor, point cloud editor, 2D grid editor, point cloud labeling, 3D object labeling and auto 3D box labeling](docs/media/home.webp)
+![A room as an OctoMap file in the voxel editor](docs/media/voxels.png)
 
-<sub>LiDAR scenes: [KITTI raw dataset](https://www.cvlibs.net/datasets/kitti/raw_data.php), drive 2011_09_26_0005 (Geiger et al., CC BY-NC-SA 3.0), frame 0 labeled by hand.</sub>
+![A warehouse map in the grid editor](docs/media/grid.png)
 
-- **Voxel editor** — OctoMap `.bt` / `.ot`: erase, add, floating islands, box, slice, ruler; 35 million voxels stay interactive.
-- **Point cloud editor** — PCD, PLY, LAS/LAZ, text, `.bin`: noise filters, thinning, colour by any field; every field is kept on save.
-- **2D grid editor** — ROS map_server maps: pen, line, rectangle, fill, speckles, border trim, origin.
-- **Point cloud labeling** — classes, label brush, smart pick (one click per object, plane or surface), protection of labeled points, review tools.
-- **3D object labeling** — split a class into objects and give each an upright 3D box; a few mislabeled points do not stretch a box.
-- **Auto 3D box labeling** — boxes and point labels carried forwards or backwards in time through a scan sequence.
+- [docs/PORTING.md](docs/PORTING.md) — language choice, structure, module mapping, phases
+- [docs/MEMORY.md](docs/MEMORY.md) — measured Python baseline, memory rules, targets
 
-Also: open **benchmark datasets** (KITTI object, tracking and raw, SemanticKITTI, nuScenes, Argoverse 2) with their own labels and boxes, **benchmark export** (SemanticKITTI, KITTI object, tracking and tracklets, nuScenes, OpenPCDet), lossless **conversion** between the three map types and a **command line** for batch work.
-
-Detailed usage, every shortcut and the file notes are in the **[wiki](https://github.com/Hyounjun-Oh/MapBarber/wiki)**.
-
-## Quick start
+## Start
 
 ```bash
-git clone https://github.com/Hyounjun-Oh/MapBarber.git
-cd MapBarber
-./mapbarber.sh                                  # empty window — drop maps onto it
-./mapbarber.sh demo/office_octomap.bt           # or open files, one tab each
+./mapbarber.sh                                  # or with a point cloud, voxel map, 2D grid, folder of frames or dataset[::sequence]
 ```
 
-The first run installs NumPy, SciPy, VTK and PySide6 into `.venv/` (about 500 MB); you need Python 3.10+ and a desktop session. `pip install .` works too (`pip install ".[las]"` adds LAS/LAZ). [`demo/`](demo/README.md) has realistic maps with known defects and a checklist.
+That is all, on any Linux PC. The first run installs what is missing and builds the program (one to four minutes); later
+runs start immediately, and after the sources changed it is built again by itself.
 
-## New in 1.1
+- What is missing comes from the system's own packages: apt, dnf, pacman or zypper; it asks for the administrator's
+  password.
+- Without administrator rights, or where the packages are too old, compilers and Qt are downloaded into `build/tools`
+  instead (about 2 GB). Nothing else on the computer is changed.
+- `MAPBARBER_TOOLS=private ./mapbarber.sh` always does the second, `MAPBARBER_TOOLS=system ./mapbarber.sh` only the first.
+- Deleting the folder `build` removes everything again, system packages aside.
 
-- **Point cloud labeling** for single clouds, scan sequences and voxel maps
-- **Smart pick**: a whole car, pedestrian or pole without the ground, or a whole plane, with one click
-- **3D object labeling** with robust box fitting
-- **Auto 3D box labeling** forwards or backwards in time
-- **Frame sequences**: KITTI and pose folders, a timeline, labels carried between frames
-- **Benchmark export**: SemanticKITTI, KITTI object and tracking, OpenPCDet
+Tried from nothing on Ubuntu 20.04 (without administrator rights), 22.04 and 24.04, Debian 12, Fedora 45, Arch and
+openSUSE Tumbleweed, on x86-64 (Debian 12 has no LASzip package: there LAZ files cannot be opened). ARM64 is prepared but not tried. A graphics driver with OpenGL 3.3 is needed. Windows and
+macOS are not supported.
 
-Everything in the [changelog](docs/CHANGELOG.md).
+## Without a window
 
-## Documentation
+```bash
+./mapbarber.sh map.bt --info                                  # what a file holds
+./mapbarber.sh scan.pcd -o map.bt -r 0.1                      # points into an OctoMap of 10 cm voxels
+./mapbarber.sh map.bt -o clean.bt --remove-islands 20         # drop small detached groups of voxels
+./mapbarber.sh map.bt -o map.yaml --z-band 0.1 1.5 --empty-free   # a floor plan of the heights 0.1 to 1.5 m
+./mapbarber.sh cloud.ply -o cloud.pcd --remove-outliers 16 2.0
+./mapbarber.sh map.yaml -o map.pgm --clear-speckles 4
+```
 
-The **[wiki](https://github.com/Hyounjun-Oh/MapBarber/wiki)** is the full guide: [Getting started](https://github.com/Hyounjun-Oh/MapBarber/wiki/Getting-Started) · [Point cloud labeling](https://github.com/Hyounjun-Oh/MapBarber/wiki/Labeling) · [Smart pick](https://github.com/Hyounjun-Oh/MapBarber/wiki/Smart-Pick) · [3D object labeling](https://github.com/Hyounjun-Oh/MapBarber/wiki/3D-Boxes) · [Auto 3D box labeling](https://github.com/Hyounjun-Oh/MapBarber/wiki/Auto-3D-Box-Labeling) · [Benchmark datasets](https://github.com/Hyounjun-Oh/MapBarber/wiki/Benchmark-Datasets) · [Benchmark export](https://github.com/Hyounjun-Oh/MapBarber/wiki/Benchmark-Export) · [Frame sequences](https://github.com/Hyounjun-Oh/MapBarber/wiki/Frame-Sequences) · [Keyboard shortcuts](https://github.com/Hyounjun-Oh/MapBarber/wiki/Keyboard-Shortcuts) · [Files and formats](https://github.com/Hyounjun-Oh/MapBarber/wiki/Files-and-Formats) · [Command line](https://github.com/Hyounjun-Oh/MapBarber/wiki/Command-Line) · [FAQ](https://github.com/Hyounjun-Oh/MapBarber/wiki/FAQ) — also in [한국어](https://github.com/Hyounjun-Oh/MapBarber/wiki/Home-ko).
+The same options, lines and files as `python -m mapbarber` of the Python version (`--help` lists them). No display is
+needed. `build/app/mapbarber-cli` does the same without Qt (grids as PNG or BMP need the window's program).
 
-## License
+## Development
 
-[MIT](LICENSE) — free to use, modify and redistribute, including commercially. Dependencies keep their own licenses (PySide6 LGPL-3.0; VTK, NumPy, SciPy BSD-3-Clause); see [THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md), which also covers the KITTI data in the animations. [Changelog](docs/CHANGELOG.md) · [Contributing](.github/CONTRIBUTING.md) · [Security](.github/SECURITY.md)
+```bash
+cmake --preset debug-asan && cmake --build --preset debug-asan                                 # development: ASan + LSan + UBSan
+python3 tools/run_tests.py build/debug-asan/mapbarber_tests                                    # may write to a folder of its own only
+cmake --preset release && cmake --build --preset release                                       # measurements
+./build/release/sequence_memory <drive>/velodyne_points/data                                   # memory of a KITTI drive held the C++ way
+```
+
+```bash
+./mapbarber.sh <path> --frames 0-49 --colour class --screenshot out.png                         # a picture, no window
+```
+
+Needs g++ ≥ 11 (C++20), CMake ≥ 3.22 (3.25 for the presets), Eigen ≥ 3.3, nlohmann-json, zlib, LZ4 and zstd (compressed
+feather files of Argoverse 2); for the window Qt ≥ 6.2 and OpenGL 3.3; for the tests also Catch2 3 and liboctomap.
+LASzip is optional: without it LAS files work and LAZ files are refused with a reason. Feather files (Apache Arrow) are
+read by the program's own reader. nanoflann is in `third_party` (BSD), the small fonts for Korean, Japanese and Chinese
+in `share/fonts` (SIL Open Font License).
+
+## The Python version
+
+MapBarber began in Python (PySide6 and VTK). That version, 1.1 with later fixes, is kept in the branch
+[`python-legacy`](https://github.com/Hyounjun-Oh/MapBarber/tree/python-legacy), and its releases stay where they were.
+It also runs on Windows and macOS, which this version does not yet:
+
+```bash
+git clone -b python-legacy https://github.com/Hyounjun-Oh/MapBarber.git mapbarber-python && mapbarber-python/mapbarber.sh
+```
+
+It remains the reference: the tests here compare with what it computes, file for file (`tools/make_goldens.py`, with
+`MAPBARBER_PY` set to its folder). The [wiki](https://github.com/Hyounjun-Oh/MapBarber/wiki) was written for it; the tools,
+keys and texts are the same here.
+
+## Licence
+
+MIT, as the Python version: see [LICENSE](LICENSE). nanoflann (`third_party`) is under the BSD licence in its header, the fonts in
+`share/fonts` under the SIL Open Font License (`share/fonts/OFL.txt`).

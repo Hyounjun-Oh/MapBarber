@@ -1,0 +1,16 @@
+[
+{
+"token": "log",
+"logfile": "x",
+"vehicle": "n015",
+"date_captured": "2018-07-24",
+"location": "singapore-onenorth"
+},
+{
+"token": "log2",
+"logfile": "y",
+"vehicle": "n008",
+"date_captured": "2018-08-01",
+"location": "boston-seaport"
+}
+]

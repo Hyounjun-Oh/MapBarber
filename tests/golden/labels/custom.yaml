@@ -1,0 +1,5 @@
+# MapBarber label classes
+classes:
+  - {id: 5, name: "shelf \"A\" \\ back", color: [10, 20, 30], role: free, wins: true, soft: false}
+  - {id: 7, name: "보행자", color: [50, 178, 44], role: obstacle, soft: false}
+  - {id: 300, name: "cyclist", color: [109, 242, 170], role: ignore, soft: true}

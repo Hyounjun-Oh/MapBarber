@@ -1,0 +1,23 @@
+[
+{
+"token": "i-car",
+"category_token": "c-car",
+"nbr_annotations": 2,
+"first_annotation_token": "a0",
+"last_annotation_token": "a1"
+},
+{
+"token": "5c40ef29a2ee93af0d8a7015b02f63cb",
+"category_token": "c-road",
+"nbr_annotations": 1,
+"first_annotation_token": "283cb0d77470dc2777cb5878a2adf60c",
+"last_annotation_token": "283cb0d77470dc2777cb5878a2adf60c"
+},
+{
+"token": "da6e56701f9f0a1f98019de8edc27098",
+"category_token": "c-ped",
+"nbr_annotations": 1,
+"first_annotation_token": "683548a278b327a49b0853ce2a969783",
+"last_annotation_token": "683548a278b327a49b0853ce2a969783"
+}
+]

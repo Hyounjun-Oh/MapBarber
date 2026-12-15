@@ -1,0 +1,20 @@
+[
+{
+"token": "scene",
+"log_token": "log",
+"nbr_samples": 2,
+"first_sample_token": "t0",
+"last_sample_token": "t1",
+"name": "scene-0061",
+"description": "Parked car, caf\u00e9 on the left"
+},
+{
+"token": "scene2",
+"log_token": "log2",
+"nbr_samples": 1,
+"first_sample_token": "t2",
+"last_sample_token": "t2",
+"name": "scene-0103",
+"description": "Pedestrian"
+}
+]

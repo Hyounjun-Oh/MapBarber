@@ -1,0 +1,114 @@
+[
+{
+"token": "a0",
+"sample_token": "t0",
+"instance_token": "i-car",
+"visibility_token": "4",
+"attribute_tokens": [
+"a-parked"
+],
+"translation": [
+110.0,
+55.0,
+1.0
+],
+"size": [
+1.9,
+4.5,
+1.6
+],
+"rotation": [
+0.7933533402912352,
+0.0,
+0.0,
+0.6087614290087207
+],
+"prev": "",
+"next": "a1",
+"num_lidar_pts": 0,
+"num_radar_pts": 3
+},
+{
+"token": "a1",
+"sample_token": "t1",
+"instance_token": "i-car",
+"visibility_token": "4",
+"attribute_tokens": [
+"a-parked"
+],
+"translation": [
+109.4700807357668,
+55.84804809615641,
+1.0
+],
+"size": [
+1.9,
+4.5,
+1.6
+],
+"rotation": [
+0.7286151447462679,
+0.0,
+0.0,
+0.6849233320937279
+],
+"prev": "a0",
+"next": "",
+"num_lidar_pts": 5,
+"num_radar_pts": 3
+},
+{
+"token": "283cb0d77470dc2777cb5878a2adf60c",
+"sample_token": "t1",
+"instance_token": "5c40ef29a2ee93af0d8a7015b02f63cb",
+"visibility_token": "",
+"attribute_tokens": [],
+"translation": [
+102.15926046960509,
+50.58326573742312,
+0.30000000000000004
+],
+"size": [
+3.0,
+3.0,
+0.2
+],
+"rotation": [
+0.25335368483317866,
+0.0,
+0.0,
+0.9673737180539124
+],
+"prev": "",
+"next": "",
+"num_lidar_pts": 0,
+"num_radar_pts": 0
+},
+{
+"token": "683548a278b327a49b0853ce2a969783",
+"sample_token": "t1",
+"instance_token": "da6e56701f9f0a1f98019de8edc27098",
+"visibility_token": "",
+"attribute_tokens": [],
+"translation": [
+107.03487224731717,
+46.554815688950974,
+1.1
+],
+"size": [
+0.6,
+0.7,
+1.8
+],
+"rotation": [
+0.8447754927340343,
+0.0,
+0.0,
+0.5351208899640991
+],
+"prev": "",
+"next": "",
+"num_lidar_pts": 0,
+"num_radar_pts": 0
+}
+]

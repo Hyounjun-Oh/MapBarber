@@ -1,0 +1,690 @@
+{
+ "inputs": {
+  "pcd": "formats/inputs/organized.pcd",
+  "ply": "formats/inputs/faces.ply",
+  "xyz": "formats/inputs/plain.xyz",
+  "bin": "formats/inputs/scan.bin",
+  "las": "las/inputs/extra.las",
+  "npz": "npz/wide.npz",
+  "bt": "octree/inputs/office_octomap_with_free.bt",
+  "ot": "octree/inputs/office_color.ot",
+  "room": "octree/inputs/room.bt",
+  "archive": "cli/archive.npz",
+  "arrays": "voxels/arrays.npz",
+  "grid": "grids/inputs/office.yaml",
+  "pgm": "grids/inputs/raw.pgm",
+  "street": "tracking/street",
+  "tracking": "datasets/kitti_tracking/training::0000",
+  "av2": "argoverse/av2/val",
+  "lattice": "cli/lattice.xyz",
+  "broken": "octree/inputs/broken_truncated.bt",
+  "missing": "cli/nothing.pcd"
+ },
+ "calls": [
+  {
+   "call": [
+    "av2",
+    "--info"
+   ],
+   "code": 0,
+   "stdout": "type        frame sequence\ndataset     Argoverse 2 0c61aea3\nwork folder <golden>/argoverse/av2/val/0c61aea3-3cba-35f3-8971-df42cd5b9b1a/mapbarber\nframes      3\nscans       <golden>/argoverse/av2/val/0c61aea3-3cba-35f3-8971-df42cd5b9b1a/sensors/lidar\nposes       city_SE3_egovehicle\nlabeled     0 frames\npath length 40.2 m\n",
+   "stderr": "",
+   "files": {}
+  },
+  {
+   "call": [
+    "pcd",
+    "--info"
+   ],
+   "code": 0,
+   "stdout": "type        point cloud\npoints      12\nfields      x y z intensity normal label stamp\nlabels      100.0% labeled, 19: 1, 95: 2, 135: 2, 141: 1, 148: 1, 220: 1, 255: 1, 259: 1, 263: 1, 294: 1\nx range     -51.500 .. +18.447 m\ny range     -38.788 .. +28.140 m\nz range     -44.517 .. +59.394 m\n",
+   "stderr": "",
+   "files": {}
+  },
+  {
+   "call": [
+    "ply",
+    "--info"
+   ],
+   "code": 0,
+   "stdout": "type        point cloud\npoints      4\nfields      x y z red green blue\nx range     +0.000 .. +1.000 m\ny range     +0.000 .. +1.000 m\nz range     +0.000 .. +1.500 m\n",
+   "stderr": "",
+   "files": {}
+  },
+  {
+   "call": [
+    "xyz",
+    "--info"
+   ],
+   "code": 0,
+   "stdout": "type        point cloud\npoints      5\nx range     -150.000 .. +123456.789 m\ny range     -0.000 .. +8.000 m\nz range     +0.250 .. +9.000 m\n",
+   "stderr": "",
+   "files": {}
+  },
+  {
+   "call": [
+    "bin",
+    "--info"
+   ],
+   "code": 0,
+   "stdout": "type        point cloud\npoints      6\nfields      x y z intensity\nx range     -44.806 .. +47.674 m\ny range     -62.463 .. +46.293 m\nz range     -5.192 .. +42.265 m\n",
+   "stderr": "",
+   "files": {}
+  },
+  {
+   "call": [
+    "las",
+    "--info"
+   ],
+   "code": 0,
+   "stdout": "type        point cloud\npoints      23\nfields      x y z intensity return_number number_of_returns synthetic key_point withheld overlap scanner_channel scan_direction_flag edge_of_flight_line classification user_data scan_angle point_source_id gps_time label instance ring big height\nlabels      100.0% labeled, 3: 1, 16: 2, 32: 1, 36: 1, 71: 1, 79: 1, 113: 2, 120: 1, 126: 1, 161: 1, 190: 1, 191: 1\nx range     +11.881 .. +39.442 m\ny range     +20.182 .. +49.544 m\nz range     -2.996 .. +2.594 m\n",
+   "stderr": "",
+   "files": {}
+  },
+  {
+   "call": [
+    "npz",
+    "--info"
+   ],
+   "code": 0,
+   "stdout": "type        point cloud\npoints      7\nfields      x y z intensity\nx range     -14.486 .. +10.536 m\ny range     -14.955 .. +9.443 m\nz range     -4.670 .. +21.215 m\n",
+   "stderr": "",
+   "files": {}
+  },
+  {
+   "call": [
+    "bt",
+    "--info"
+   ],
+   "code": 0,
+   "stdout": "type        voxel map\nvoxel size  0.05 m\nvoxels      123596\nfree cells  607703\nvalues      occupied / free\ncolours     no\nx range     -0.300 .. +8.250 m\ny range     -0.250 .. +6.250 m\nz range     -0.050 .. +3.100 m\n",
+   "stderr": "",
+   "files": {}
+  },
+  {
+   "call": [
+    "ot",
+    "--info"
+   ],
+   "code": 0,
+   "stdout": "type        voxel map\nvoxel size  0.05 m\nvoxels      123596\nfree cells  0\nvalues      graded\ncolours     yes\nx range     -0.300 .. +8.250 m\ny range     -0.250 .. +6.250 m\nz range     -0.050 .. +3.100 m\n",
+   "stderr": "",
+   "files": {}
+  },
+  {
+   "call": [
+    "room",
+    "--info"
+   ],
+   "code": 0,
+   "stdout": "type        voxel map\nvoxel size  0.05 m\nvoxels      36423\nx range     +0.000 .. +6.000 m\ny range     +0.000 .. +4.000 m\nz range     +0.000 .. +2.400 m\n",
+   "stderr": "",
+   "files": {}
+  },
+  {
+   "call": [
+    "archive",
+    "--info"
+   ],
+   "code": 0,
+   "stdout": "type        voxel map\nvoxel size  0.25 m\nvoxels      128\nx range     +0.000 .. +2.000 m\ny range     +0.000 .. +2.000 m\nz range     +0.000 .. +0.500 m\n",
+   "stderr": "",
+   "files": {}
+  },
+  {
+   "call": [
+    "arrays",
+    "--info"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "mapbarber: cannot open <golden>/voxels/arrays.npz: the array does not hold whole x y z rows\n",
+   "files": {}
+  },
+  {
+   "call": [
+    "grid",
+    "--info"
+   ],
+   "code": 0,
+   "stdout": "type        2D occupancy grid\nsize        130 x 90 cells\nresolution  0.05 m/cell\norigin      -3.25, -2.5, 0\noccupied    1235\nfree        6541\nunknown     3924\n",
+   "stderr": "",
+   "files": {}
+  },
+  {
+   "call": [
+    "pgm",
+    "--info"
+   ],
+   "code": 0,
+   "stdout": "type        2D occupancy grid\nsize        130 x 90 cells\nresolution  0.05 m/cell\norigin      0, 0, 0\noccupied    1245\nfree        6515\nunknown     3940\n",
+   "stderr": "",
+   "files": {}
+  },
+  {
+   "call": [
+    "street",
+    "--info"
+   ],
+   "code": 0,
+   "stdout": "type        frame sequence\nframes      16\nscans       <golden>/tracking/street/velodyne\nposes       poses.txt\nlabeled     3 frames\npath length 18.0 m\n",
+   "stderr": "",
+   "files": {}
+  },
+  {
+   "call": [
+    "tracking",
+    "--info"
+   ],
+   "code": 0,
+   "stdout": "type        frame sequence\ndataset     KITTI tracking 0000\nwork folder <golden>/datasets/kitti_tracking/training/mapbarber/0000\nframes      3\nscans       <golden>/datasets/kitti_tracking/training/velodyne/0000\nposes       oxts\nlabeled     0 frames\npath length 0.0 m\n",
+   "stderr": "",
+   "files": {}
+  },
+  {
+   "call": [
+    "lattice",
+    "--info"
+   ],
+   "code": 0,
+   "stdout": "type        point cloud\npoints      130\nx range     -25.000 .. +30.000 m\ny range     +0.000 .. +30.000 m\nz range     +0.000 .. +30.000 m\n",
+   "stderr": "",
+   "files": {}
+  },
+  {
+   "call": [
+    "broken",
+    "--info"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "mapbarber: cannot open <golden>/octree/inputs/broken_truncated.bt: the octree data ends early or is malformed; the file is truncated or damaged\n",
+   "files": {}
+  },
+  {
+   "call": [
+    "missing",
+    "--info"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "mapbarber: cannot open <golden>/cli/nothing.pcd: [Errno 2] No such file or directory: '<golden>/cli/nothing.pcd'\n",
+   "files": {}
+  },
+  {
+   "call": [
+    "bt",
+    "-o",
+    "bt.ot"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/bt.ot\n",
+   "stderr": "",
+   "files": {
+    "bt.ot": "0cecf8309472c342101e7503a6a1ca77"
+   }
+  },
+  {
+   "call": [
+    "bt",
+    "-o",
+    "bt_plain.npz"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/bt_plain.npz\n",
+   "stderr": "mapbarber: not stored in bt_plain.npz: Free space: only occupied cells are written, the rest becomes unknown\n",
+   "files": {
+    "bt_plain.npz": {
+     "centers": [
+      "float64",
+      [
+       123596,
+       3
+      ],
+      "281ab0651fd5cdfbdd8002a539562424"
+     ],
+     "resolution": [
+      "float64",
+      [],
+      "7292024f86de14304204d4026b76b41d"
+     ]
+    }
+   }
+  },
+  {
+   "call": [
+    "bt",
+    "-o",
+    "bt.pcd"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/bt.pcd\n",
+   "stderr": "mapbarber: not stored in bt.pcd: Free space: only occupied cells are written, the rest becomes unknown\n",
+   "files": {
+    "bt.pcd": "3273229d62d2d54f5a22fa22d1266e51"
+   }
+  },
+  {
+   "call": [
+    "ot",
+    "-o",
+    "ot.bt"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/ot.bt\n",
+   "stderr": "mapbarber: not stored in ot.bt: Occupancy values: every cell is written as simply occupied or free\nmapbarber: not stored in ot.bt: Voxel colours\n",
+   "files": {
+    "ot.bt": "a3988700c067331ead5386a36c0080b5"
+   }
+  },
+  {
+   "call": [
+    "ot",
+    "-o",
+    "ot.xyz"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/ot.xyz\n",
+   "stderr": "mapbarber: not stored in ot.xyz: Occupancy values: every cell is written as simply occupied or free\nmapbarber: not stored in ot.xyz: Voxel colours\n",
+   "files": {
+    "ot.xyz": "c6aefd53ad841cefe6c4244b287960f8"
+   }
+  },
+  {
+   "call": [
+    "room",
+    "-o",
+    "room_clean.bt",
+    "--remove-islands",
+    "3"
+   ],
+   "code": 0,
+   "stdout": "removed 101 voxels in 56 islands\nwrote <out>/room_clean.bt\n",
+   "stderr": "",
+   "files": {
+    "room_clean.bt": "4f62f1293a64349b9f913b70461e80f7"
+   }
+  },
+  {
+   "call": [
+    "room",
+    "--info",
+    "-o",
+    "room.yaml",
+    "--z-band",
+    "1.5",
+    "0.2"
+   ],
+   "code": 0,
+   "stdout": "type        voxel map\nvoxel size  0.05 m\nvoxels      36423\nx range     +0.000 .. +6.000 m\ny range     +0.000 .. +4.000 m\nz range     +0.000 .. +2.400 m\nwrote <out>/room.yaml\n",
+   "stderr": "",
+   "files": {
+    "room.pgm": "ce349b70c88266cc0f8a8c1d885a439d",
+    "room.yaml": "7368841fa00242a20759328b4d5e6ad7"
+   }
+  },
+  {
+   "call": [
+    "room",
+    "-o",
+    "room_free.pgm",
+    "--empty-free"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/room_free.pgm\n",
+   "stderr": "",
+   "files": {
+    "room_free.pgm": "6540389e6fe182b2e40525ba9a69ed20",
+    "room_free.yaml": "a6b7062b6dd44558163c78b92b514976"
+   }
+  },
+  {
+   "call": [
+    "archive",
+    "-o",
+    "archive.bt"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/archive.bt\n",
+   "stderr": "",
+   "files": {
+    "archive.bt": "dad55d6d783a94acb916086aea7b7239"
+   }
+  },
+  {
+   "call": [
+    "archive",
+    "-o",
+    "archive_again.npz"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/archive_again.npz\n",
+   "stderr": "",
+   "files": {
+    "archive_again.npz": {
+     "centers": [
+      "float64",
+      [
+       128,
+       3
+      ],
+      "2495e71165f1508eb229a61e85672794"
+     ],
+     "resolution": [
+      "float64",
+      [],
+      "d868bd1ed4418204fea23aa0fcdda09b"
+     ]
+    }
+   }
+  },
+  {
+   "call": [
+    "archive",
+    "-o",
+    "archive.xyz"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/archive.xyz\n",
+   "stderr": "",
+   "files": {
+    "archive.xyz": "0380b7001dc9095e6a2e68faede1bc59"
+   }
+  },
+  {
+   "call": [
+    "archive",
+    "-o",
+    "archive.yaml",
+    "--z-band",
+    "0",
+    "0.2"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/archive.yaml\n",
+   "stderr": "",
+   "files": {
+    "archive.pgm": "499f33b20d9afa5ff18225033e58b565",
+    "archive.yaml": "f658b4e1be7e88d2ffce045739fbf9c4"
+   }
+  },
+  {
+   "call": [
+    "arrays",
+    "-o",
+    "arrays.bt"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "mapbarber: cannot open <golden>/voxels/arrays.npz: the array does not hold whole x y z rows\n",
+   "files": {}
+  },
+  {
+   "call": [
+    "pcd",
+    "-o",
+    "pcd.ply"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/pcd.ply\n",
+   "stderr": "mapbarber: not stored in pcd.ply: Point fields: normal, stamp\n",
+   "files": {
+    "pcd.ply": "430126f7e55215672c4211531faaf1d1"
+   }
+  },
+  {
+   "call": [
+    "pcd",
+    "-o",
+    "pcd.npy"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/pcd.npy\n",
+   "stderr": "mapbarber: not stored in pcd.npy: Point fields: intensity, normal, label, stamp\n",
+   "files": {
+    "pcd.npy": "05c11fa36ad01d6fe1b8e1b010458484"
+   }
+  },
+  {
+   "call": [
+    "ply",
+    "-o",
+    "ply.pcd"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/ply.pcd\n",
+   "stderr": "mapbarber: not stored in ply.pcd: Other parts of the PLY file: face\n",
+   "files": {
+    "ply.pcd": "4603bdb9ac965802f1819b848c35a962"
+   }
+  },
+  {
+   "call": [
+    "las",
+    "-o",
+    "las.pcd"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/las.pcd\n",
+   "stderr": "",
+   "files": {
+    "las.pcd": "7ac7c7dbcbbc0bd6fe21e1b244889cb0"
+   }
+  },
+  {
+   "call": [
+    "lattice",
+    "-o",
+    "lattice.bt"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/lattice.bt\n",
+   "stderr": "",
+   "files": {
+    "lattice.bt": "853aaeba18cb1241020b6569eb4c5b70"
+   }
+  },
+  {
+   "call": [
+    "lattice",
+    "-o",
+    "lattice_coarse.bt",
+    "-r",
+    "0.5"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/lattice_coarse.bt\n",
+   "stderr": "",
+   "files": {
+    "lattice_coarse.bt": "559ebc41e4b98473005abbe221ff6fd9"
+   }
+  },
+  {
+   "call": [
+    "lattice",
+    "-o",
+    "lattice_clean.pcd",
+    "--remove-outliers",
+    "8",
+    "2.0"
+   ],
+   "code": 0,
+   "stdout": "removed 2 outlier points\nwrote <out>/lattice_clean.pcd\n",
+   "stderr": "",
+   "files": {
+    "lattice_clean.pcd": "51ce455ab3e98313522ac01324ba35c2"
+   }
+  },
+  {
+   "call": [
+    "lattice",
+    "-o",
+    "lattice.yaml"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/lattice.yaml\n",
+   "stderr": "",
+   "files": {
+    "lattice.pgm": "1126e6d7f93eeeeed5c4ec5efbcdf071",
+    "lattice.yaml": "976ef8f1c2f372dc1f2f5068c421d423"
+   }
+  },
+  {
+   "call": [
+    "xyz",
+    "-o",
+    "xyz.npz"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/xyz.npz\n",
+   "stderr": "",
+   "files": {
+    "xyz.npz": {
+     "points": [
+      "float64",
+      [
+       5,
+       3
+      ],
+      "c6895860ecbfafe151f1e88c29d7aee2"
+     ]
+    }
+   }
+  },
+  {
+   "call": [
+    "grid",
+    "-o",
+    "grid_clean.yaml",
+    "--clear-speckles",
+    "4"
+   ],
+   "code": 0,
+   "stdout": "cleared 101 cells in 93 speckles\nwrote <out>/grid_clean.yaml\n",
+   "stderr": "",
+   "files": {
+    "grid_clean.pgm": "2df489a0402d119ee22c9c8fa23656c0",
+    "grid_clean.yaml": "acc534362c28a2e8de2862a04c3d0ee3"
+   }
+  },
+  {
+   "call": [
+    "grid",
+    "-o",
+    "grid.bt",
+    "--wall-height",
+    "0.5"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/grid.bt\n",
+   "stderr": "",
+   "files": {
+    "grid.bt": "4a21d42ba45fd371e2c04f83376a7a5e"
+   }
+  },
+  {
+   "call": [
+    "grid",
+    "-o",
+    "grid.pgm"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/grid.pgm\n",
+   "stderr": "",
+   "files": {
+    "grid.pgm": "11b81fa34c7b11e894a45b4aaa7e57d7",
+    "grid.yaml": "031f5c1863f3188ef1328adda5c8bdab"
+   }
+  },
+  {
+   "call": [
+    "pgm",
+    "-o",
+    "pgm.pcd"
+   ],
+   "code": 0,
+   "stdout": "wrote <out>/pgm.pcd\n",
+   "stderr": "",
+   "files": {
+    "pgm.pcd": "754c3763bcf2d7a508e884d53e9b282d"
+   }
+  },
+  {
+   "call": [
+    "grid",
+    "-o",
+    "grid.npz"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "mapbarber: cannot write image: <out>/.grid.part.npz\n",
+   "files": {}
+  },
+  {
+   "call": [
+    "street",
+    "-o",
+    "street.pcd"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "mapbarber: a folder of frames can only be inspected with --info; open it to label it\n",
+   "files": {}
+  },
+  {
+   "call": [
+    "pcd",
+    "-o",
+    "pcd.docx"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "mapbarber: unsupported output type: <out>/pcd.docx\n",
+   "files": {}
+  },
+  {
+   "call": [
+    "pcd",
+    "--remove-outliers",
+    "8",
+    "2.0"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "cleaning options need --output",
+   "files": {}
+  },
+  {
+   "call": [
+    "pcd",
+    "ply",
+    "--info"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "--output and --info need exactly one input file",
+   "files": {}
+  },
+  {
+   "call": [
+    "broken",
+    "-o",
+    "broken.bt"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "mapbarber: cannot open <golden>/octree/inputs/broken_truncated.bt: the octree data ends early or is malformed; the file is truncated or damaged\n",
+   "files": {}
+  },
+  {
+   "call": [
+    "--version"
+   ],
+   "code": 0,
+   "stdout": "mapbarber 1.1.0\n",
+   "stderr": "",
+   "files": {}
+  }
+ ],
+ "version": "1.1.0"
+}
