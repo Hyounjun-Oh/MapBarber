@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The window's side of MCP: a language model, through the program `mapbarber-mcp --window`, works on the document the
 // user has in front. Off unless the window was started with --mcp. The line is a Unix socket in the user's own runtime
 // folder (mapbarber/mcp/local.hpp): no network port, and only processes of the same user get through.

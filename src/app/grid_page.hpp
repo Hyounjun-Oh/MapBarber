@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The tab for 2D occupancy grids (grid_editor.py): the map seen from above, painted with pen, line, rectangle and fill.
 #pragma once
 

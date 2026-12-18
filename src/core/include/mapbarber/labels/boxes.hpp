@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Geometry of upright 3D boxes (boxes.py of the Python version): corners, points inside, rotations of datasets.py.
 #pragma once
 

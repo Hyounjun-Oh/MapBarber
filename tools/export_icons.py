@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 """The Python version's icons (mapbarber/icons.py draws them) as pictures for the C++ window's dark look.
 
     QT_QPA_PLATFORM=offscreen ~/mapbarber/.venv/bin/python tools/export_icons.py

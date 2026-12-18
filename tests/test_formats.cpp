@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The C++ readers and writers against tests/golden/formats, made by the Python version (tools/make_goldens.py):
 // the same values must come out of every input, and the same bytes out of every writer.
 #include <catch2/catch_test_macros.hpp>

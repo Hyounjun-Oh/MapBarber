@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // "Export in standard formats…" of the Python version's labeling tools (LabelTools.export_standard), for a frame
 // sequence: SemanticKITTI, KITTI object (label_2 + calib for every frame), KITTI tracking, KITTI raw tracklets and
 // the OpenPCDet custom dataset. Boxes are the work folder's (boxes/<frame>.json) or else the dataset's own.

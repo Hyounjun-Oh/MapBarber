@@ -15,11 +15,7 @@
 
 **机器人地图的理发店。** 清理和编辑 OctoMap 体素地图、点云和 ROS 二维占据栅格，并标注点云和 LiDAR 扫描序列。全部离线运行，只需一个窗口。一亿个点的点云两秒即可显示。
 
-![C++](https://img.shields.io/badge/C%2B%2B-20-blue)
-![Qt](https://img.shields.io/badge/Qt-6-41cd52)
-![platform](https://img.shields.io/badge/platform-Linux-lightgrey)
-![license](https://img.shields.io/badge/license-MIT-green)
-![MCP](https://img.shields.io/badge/MCP-auto--labeling-8a2be2)
+<p align="center"><sub>C++20 · Qt 6 · Linux · MIT 许可证 · MCP 自动标注</sub></p>
 
 <table align="center">
   <tr>
@@ -92,6 +88,13 @@ claude mcp add mapbarber -- "$PWD/build/app/mapbarber-mcp" --root /data/lidar --
 
 本仓库内：[MCP](../MCP.md)（面向语言模型的工具） · [设计](../DESIGN.md)（结构、内存，以及如何保持与版本 1 相同的结果）。
 
-## 许可证
+## 许可证与署名
 
-[MIT](../../LICENSE) — 可自由使用、修改和再分发，包括商业用途。依赖库遵循各自的许可证（Qt 6 LGPL-3.0，Eigen MPL-2.0，nlohmann/json MIT，`third_party` 中的 nanoflann 为 BSD，`share/fonts` 中的字体为 SIL Open Font License）。动画中使用的 KITTI 数据的出处见上文。
+MapBarber 以 [MIT 许可证](../../LICENSE) 开源。Copyright © 2026 Hyounjun Oh — 著作权归作者所有；许可证允许任何人在其条件下使用、修改和再分发，包括商业用途。
+
+**使用 MapBarber 时请注明出处。**
+
+- 复制或分发 MapBarber 或其代码的实质部分时，必须保留版权声明和 MIT 许可证全文（许可证的条件）。每个源文件开头都有版权声明。
+- 使用 MapBarber 制作或由其派生的软件、数据集、论文、视频等，须注明出处：*MapBarber by Hyounjun Oh — https://github.com/Hyounjun-Oh/MapBarber*。论文请按 [CITATION.cff](../../CITATION.cff)（GitHub 上的 “Cite this repository”）引用。
+
+依赖库遵循各自的许可证（Qt 6 LGPL-3.0，Eigen MPL-2.0，nlohmann/json MIT，`third_party` 中的 nanoflann 为 BSD，`share/fonts` 中的字体为 SIL Open Font License）。含有 KITTI 数据的图片（`docs/media/home.webp`、`home_ko.webp`、`view.png`）遵循 CC BY-NC-SA 3.0，而非 MIT 许可证。全部第三方作品及其许可证：[THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)。

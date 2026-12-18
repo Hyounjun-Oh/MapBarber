@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // What a tab of the main window is: one open document with its view and its panel. The window around it knows pages by
 // this face only; points, voxels and grids each have their own (cloud_page, voxel_page, grid_page).
 #pragma once

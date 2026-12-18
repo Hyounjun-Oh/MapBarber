@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // nuScenes and datasets in its schema (nuscenes.py of the Python version): the LIDAR_TOP keyframes of one scene, its
 // boxes, lidarseg and panoptic labels; and a writer of the same schema.
 //

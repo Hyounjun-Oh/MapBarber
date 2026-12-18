@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // A KITTI / SemanticKITTI LiDAR scan (`velodyne/*.bin`: float32 x y z intensity per point) viewed in place.
 //
 // The Python version reads each frame into a float64 array plus a record array (44 bytes a point); here the

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Texts of the interface: the Python version's locales/<code>.json as they are, plus cpp.json for what only the C++
 // version says.
 #pragma once

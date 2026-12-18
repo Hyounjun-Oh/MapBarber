@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
 # Opens MapBarber C++ on any Linux PC, whatever is or is not installed there:
 #   ./mapbarber.sh [files, a folder of frames, or dataset::sequence]
 #

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The strip under the 3D view of a sequence (timeline.py of the Python version): one tick per frame, two handles for
 // the first and last frame shown, and what the view is fixed to while frames change.
 #pragma once

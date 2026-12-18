@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // LAS and LAZ point files (formats._read_las / _save_las of the Python version, which uses laspy).
 //
 // LAS is read and written here: versions 1.0 to 1.4, point formats 0 to 10, extra bytes (scaled ones become

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The panel on the right: how things are shown, and what labeling needs. It only holds the controls; MainWindow
 // connects them to the editor.
 #pragma once

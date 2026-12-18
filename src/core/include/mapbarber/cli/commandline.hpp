@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Work without a window (__main__.py of the Python version): a summary of a map (--info), and cleaning or converting
 // one into another file (--output), with the same options and the same lines printed.
 //

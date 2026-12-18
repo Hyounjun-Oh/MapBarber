@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The ground under a LiDAR cloud and the connected-object pick built on it (labels.height_above_ground,
 // labels.ground and LabelTools._connected of the Python version).
 #pragma once

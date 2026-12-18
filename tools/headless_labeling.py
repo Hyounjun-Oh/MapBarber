@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 """The editor's automatic 3D box labeling without its window, for goldens and comparisons.
 
 `Headless` runs the Python version's own Labeling.track_boxes / track_again (label_tools.py) on frames of a

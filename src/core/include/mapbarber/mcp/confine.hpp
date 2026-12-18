@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Shuts this process in, with Linux's Landlock: from then on it - and everything it starts - can read files only
 // below the folders given, write only below those given for that, and open no TCP connection. The kernel enforces
 // it, so not even a mistake in this program opens a file elsewhere. It cannot be taken back.

@@ -16,7 +16,7 @@ mapbarber-mcp    MCP server (on its own, or attached to the window)
 | Area | Where (`src/core/.../mapbarber/`) | Uses |
 |---|---|---|
 | Point files, label files, safe saving | `io` | PCD, PLY, text, `.bin`, NPY/NPZ written in house; LAS/LAZ through LASzip (optional); saving writes a new file, then swaps it in |
-| OctoMap, voxels, 2D grids, conversions | `maps` | liboctomap only to read and write .bt/.ot; sorted compressed keys in memory |
+| OctoMap, voxels, 2D grids, conversions | `maps` | .bt/.ot read and written in house (the tests check them against liboctomap); sorted compressed keys in memory |
 | Filters, connected components, smart pick, segments, box fitting, tracking | `algo`, `spatial` | nanoflann (a KD-tree per frame), union-find, Eigen (point-to-plane ICP) |
 | Classes, labels, objects, box files | `labels` | `labels.yaml`, `boxes/*.json` (values read are kept) |
 | Frame sequences, datasets, export | `frames`, `datasets`, `export` | KITTI object, tracking and raw, SemanticKITTI, nuScenes, Argoverse 2 (own feather reader), OpenPCDet |

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The command that lets a model see: a picture of the frames looked at, drawn here without any graphics library, so
 // that it is the same with and without a window (session/commands.hpp). Offered only where pictures were allowed:
 // a picture tells far more of the data than counts do.

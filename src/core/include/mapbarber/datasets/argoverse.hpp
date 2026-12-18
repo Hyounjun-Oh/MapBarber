@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Argoverse 2 Sensor logs (argoverse.py of the Python version).
 //
 // A log folder holds `sensors/lidar/<timestamp_ns>.feather` (x y z as float16 and intensity, in the ego frame),

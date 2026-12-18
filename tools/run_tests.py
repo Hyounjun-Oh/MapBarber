@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
 """Run a test program so that a mistake in it cannot damage anything.
 
     python3 tools/run_tests.py build/debug-asan/mapbarber_tests [arguments]

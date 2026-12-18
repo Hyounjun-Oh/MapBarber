@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // One bit per point (alive, selected, pending, …): 1/8 of the bool arrays the Python version keeps.
 #pragma once
 

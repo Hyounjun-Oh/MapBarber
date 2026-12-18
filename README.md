@@ -15,11 +15,7 @@
 
 **A barbershop for robot maps.** Clean and edit OctoMap voxel maps, point clouds and ROS 2D occupancy grids, and label point clouds and LiDAR scan sequences — by hand, or **let a language model label them for you through MCP** while you watch and correct. Everything runs offline, in one window, and a cloud of a hundred million points is on screen in two seconds.
 
-![C++](https://img.shields.io/badge/C%2B%2B-20-blue)
-![Qt](https://img.shields.io/badge/Qt-6-41cd52)
-![platform](https://img.shields.io/badge/platform-Linux-lightgrey)
-![license](https://img.shields.io/badge/license-MIT-green)
-![MCP](https://img.shields.io/badge/MCP-auto--labeling-8a2be2)
+<p align="center"><sub>C++20 · Qt 6 · Linux · MIT License · MCP auto-labeling</sub></p>
 
 <table align="center">
   <tr>
@@ -180,6 +176,13 @@ cmake --preset release && cmake --build --preset release            # measuremen
 
 Needs g++ 11 or later (C++20), CMake 3.22 (3.25 for the presets), Eigen, nlohmann-json, zlib, LZ4 and zstd; Qt 6.2 and OpenGL 3.3 for the window; Catch2 3 and liboctomap for the tests. LASzip is optional: without it LAZ files are refused with a reason. The tests compare with what version 1 computes (`tools/make_goldens.py`).
 
-## License
+## License and attribution
 
-[MIT](LICENSE) — free to use, modify and redistribute, including commercially. Dependencies keep their own licenses (Qt 6 LGPL-3.0, Eigen MPL-2.0, nlohmann/json MIT; nanoflann in `third_party` under the BSD license in its header; the fonts in `share/fonts` under the SIL Open Font License). The KITTI data in the animation is credited above.
+MapBarber is open source under the [MIT License](LICENSE). Copyright © 2026 Hyounjun Oh — the copyright stays with the author; the license gives everyone the right to use, modify and redistribute it, also commercially, on its conditions.
+
+**When you use MapBarber, credit the source.**
+
+- Copies of MapBarber or of substantial parts of its code must keep the copyright notice and the MIT license text (a condition of the license). Every source file carries the notice in its first lines.
+- Software, datasets, papers, videos and other work made with MapBarber or derived from it must name it: *MapBarber by Hyounjun Oh — https://github.com/Hyounjun-Oh/MapBarber*. For papers, cite it as in [CITATION.cff](CITATION.cff) (“Cite this repository” on GitHub).
+
+Dependencies keep their own licenses (Qt 6 LGPL-3.0, Eigen MPL-2.0, nlohmann/json MIT; nanoflann in `third_party` under the BSD license in its header; the fonts in `share/fonts` under the SIL Open Font License). The pictures that show KITTI data (`docs/media/home.webp`, `home_ko.webp`, `view.png`) are under CC BY-NC-SA 3.0, not under the MIT License. All third-party works and their licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

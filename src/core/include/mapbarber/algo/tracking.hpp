@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Following boxed objects from one LiDAR frame to the next (tracking.py of the Python version): box overlap first,
 // then point alignment, as one score. Each frame is judged only by the frame or two before it.
 //

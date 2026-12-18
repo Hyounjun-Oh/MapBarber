@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Photos taken with the scan (tool `photos`, and `select` by "photo"): colour pictures with the pose and lens of the
 // camera that took each, and depth pictures that tell what that camera saw first. Which photos show a place, a part
 // of a photo with the points drawn on it, and the points under a region of a photo - only those the camera saw.

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // NumPy .npy arrays: read any numeric array; write a float64 (N, 3) array byte for byte as numpy.save does.
 #pragma once
 

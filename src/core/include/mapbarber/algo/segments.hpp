@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Segments: a cloud cut into small pieces that each lie on one object, so that labeling can go piece by piece
 // instead of by a brush whose edge falls anywhere. Pieces are made of cubes of `voxel` metres joined where the
 // surface runs on smoothly (and, when the points have colours, keeps its colour), by the graph cut of Felzenszwalb

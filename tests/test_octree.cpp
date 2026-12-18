@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // OctoMap files through liboctomap against tests/golden/octree, made by the Python version's own octree code.
 #include <catch2/catch_test_macros.hpp>
 

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Feather files and Argoverse 2 logs against tests/golden/argoverse, made by the Python version with pyarrow.
 #include <catch2/catch_test_macros.hpp>
 

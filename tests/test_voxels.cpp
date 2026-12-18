@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The voxel map editor against tests/golden/voxels: an editing and labeling session of the Python editor's own
 // functions, its cursor hits, and points turned into voxels and back.
 #include <catch2/catch_test_macros.hpp>

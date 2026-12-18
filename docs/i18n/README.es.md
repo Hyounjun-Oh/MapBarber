@@ -15,11 +15,7 @@
 
 **Una barbería para mapas de robots.** Limpia y edita mapas de vóxeles OctoMap, nubes de puntos y rejillas de ocupación 2D de ROS, y etiqueta nubes de puntos y secuencias de escaneos LiDAR. Todo funciona sin conexión, en una sola ventana — y una nube de cien millones de puntos está en pantalla en dos segundos.
 
-![C++](https://img.shields.io/badge/C%2B%2B-20-blue)
-![Qt](https://img.shields.io/badge/Qt-6-41cd52)
-![platform](https://img.shields.io/badge/platform-Linux-lightgrey)
-![license](https://img.shields.io/badge/license-MIT-green)
-![MCP](https://img.shields.io/badge/MCP-auto--labeling-8a2be2)
+<p align="center"><sub>C++20 · Qt 6 · Linux · licencia MIT · autoetiquetado con MCP</sub></p>
 
 <table align="center">
   <tr>
@@ -92,6 +88,13 @@ La guía completa está en la **[wiki](https://github.com/Hyounjun-Oh/MapBarber/
 
 En este repositorio: [MCP](../MCP.md) (herramientas para un modelo de lenguaje) · [diseño](../DESIGN.md) (estructura, memoria y cómo se mantienen los mismos resultados que en la versión 1).
 
-## Licencia
+## Licencia y atribución
 
-[MIT](../../LICENSE) — libre de usar, modificar y redistribuir, también comercialmente. Las dependencias mantienen sus propias licencias (Qt 6 LGPL-3.0, Eigen MPL-2.0, nlohmann/json MIT; nanoflann en `third_party` bajo BSD; las fuentes de `share/fonts` bajo la SIL Open Font License). Los datos de KITTI de la animación se citan arriba.
+MapBarber es de código abierto bajo la [licencia MIT](../../LICENSE). Copyright © 2026 Hyounjun Oh — los derechos de autor siguen siendo del autor; la licencia permite a cualquiera usarlo, modificarlo y redistribuirlo, también comercialmente, según sus condiciones.
+
+**Al usar MapBarber, cite la fuente.**
+
+- Las copias de MapBarber o de partes sustanciales de su código deben conservar el aviso de copyright y el texto de la licencia MIT (una condición de la licencia). Cada archivo fuente lleva el aviso en sus primeras líneas.
+- El software, los conjuntos de datos, los artículos, los vídeos y otras obras hechas con MapBarber o derivadas de él deben nombrarlo: *MapBarber by Hyounjun Oh — https://github.com/Hyounjun-Oh/MapBarber*. En artículos, cítelo como en [CITATION.cff](../../CITATION.cff) («Cite this repository» en GitHub).
+
+Las dependencias mantienen sus propias licencias (Qt 6 LGPL-3.0, Eigen MPL-2.0, nlohmann/json MIT; nanoflann en `third_party` bajo BSD; las fuentes de `share/fonts` bajo la SIL Open Font License). Las imágenes con datos de KITTI (`docs/media/home.webp`, `home_ko.webp`, `view.png`) están bajo CC BY-NC-SA 3.0, no bajo la licencia MIT. Todas las obras de terceros y sus licencias: [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).

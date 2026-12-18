@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // An owning, fixed-size, 64-byte aligned array of trivially copyable values, booked in the Ledger.
 //
 // Move-only: copying a large array is always written out (clone()), so it shows in code review and profiles.

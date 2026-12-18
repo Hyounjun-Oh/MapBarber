@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The command line without a window against tests/golden/cli: what the Python version prints for the same calls, and
 // the MD5 sums of the files it writes.
 #include <catch2/catch_test_macros.hpp>

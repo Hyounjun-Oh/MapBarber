@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The camera of the 3D view, without any graphics library: orbit, pan and zoom as in the Python version (VTK's
 // trackball), fitting to bounds, and the way between screen and world. World coordinates are doubles; only the
 // product of camera and frame pose is ever turned into float32, so distant scenes do not shake.

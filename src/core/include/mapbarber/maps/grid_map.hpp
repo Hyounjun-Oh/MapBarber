@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // 2D occupancy grids in the layout of ROS map_server: a YAML description and an image (grid.py). Cells are kept row 0
 // at the bottom, so cell (row, column) sits at origin + (column, row) * resolution. Undo keeps runs of cells and what
 // they were, not copies of the map; greys of the source image stay wherever a cell still reads as it did.

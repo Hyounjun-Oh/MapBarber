@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Point algorithms work on plain coordinate arrays: x y z of each point in turn, as doubles (the Python version
 // works in float64 too). Results are point indices.
 #pragma once

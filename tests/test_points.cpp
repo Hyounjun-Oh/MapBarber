@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Editing the points of a single cloud against tests/golden/points: deleting, noise filters, thinning, ground, box and
 // slice of the Python editor's own functions, and the files it saves.
 #include <catch2/catch_test_macros.hpp>

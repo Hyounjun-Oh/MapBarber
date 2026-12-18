@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // nuScenes reading and writing, MD5 tokens and .npz archives against tests/golden/nuscenes, made by the Python version.
 #include <catch2/catch_test_macros.hpp>
 

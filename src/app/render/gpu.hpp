@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Graphics memory with owners: buffers, textures and the count of bytes they take. Graphics memory is not main
 // memory, so it is counted here and not in the Ledger. Everything here needs the OpenGL context to be current.
 #pragma once

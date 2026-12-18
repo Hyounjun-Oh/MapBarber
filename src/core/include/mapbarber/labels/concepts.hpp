@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Class names across taxonomies (KITTI, SemanticKITTI, nuScenes, Argoverse 2) and the rules for boxes read from a
 // dataset (datasets.py of the Python version: CONCEPTS, target_name, resolver, untouched, boxed).
 #pragma once

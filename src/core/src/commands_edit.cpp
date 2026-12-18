@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The commands that change a document in memory, and the two that write files (session/commands.hpp).
 #include <Eigen/Geometry>
 #include <algorithm>

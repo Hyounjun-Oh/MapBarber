@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // KITTI camera calibration in the object layout (frames.kitti_calibration and kitti.read_calibration /
 // write_calibration of the Python version).
 #pragma once

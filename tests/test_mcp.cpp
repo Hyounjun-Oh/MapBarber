@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The MCP server: the protocol (mcp/server.hpp), the kernel's hold on the process (mcp/confine.hpp), and the program
 // itself, started and talked to over pipes as a client would.
 #include <catch2/catch_test_macros.hpp>

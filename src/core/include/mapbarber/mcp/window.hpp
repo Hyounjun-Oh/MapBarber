@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The MCP program speaking for a MapBarber window (mapbarber --mcp): the tools are run by the window, on the document
 // the user has in front, and the user sees every change and can take it back. This is the program's side of the line
 // (mcp/local.hpp); the window's side is app/mcp_link.

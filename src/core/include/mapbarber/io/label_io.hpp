@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Label files: SemanticKITTI .label (class in the low 16 bits, object in the high 16), .npy and text columns
 // (formats.read_label_file / write_label_file), and MapBarber's own .labels.npz sidecars (cls, inst).
 #pragma once

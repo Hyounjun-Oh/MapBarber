@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Core algorithms against tests/golden/algo: a street scene and what the Python version computes on it.
 #include <catch2/catch_test_macros.hpp>
 

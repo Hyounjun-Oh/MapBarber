@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // OctoMap files (.bt binary, .ot full: OcTree, OcTreeStamped, ColorOcTree) read and written straight from their node
 // stream, as the Python version's octree.py does: no tree of pointers is ever built. Cells come out as voxel keys
 // (algo/voxels.hpp), the leaves of the file beside them, so that writing can put back what an editor of occupied

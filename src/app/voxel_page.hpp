@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The page for voxel maps (voxel_editor.py): an editor of voxels tied to view, mouse and its own panel. Two modes, as
 // in the Python version: editing (select, delete, add) and labeling (label brush, smart pick, classes).
 #pragma once

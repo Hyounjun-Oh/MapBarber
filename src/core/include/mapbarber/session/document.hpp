@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // What is open: a point cloud file, a folder of frames or one sequence of a dataset, frame by frame. Frames are read
 // when they are first wanted. A raw scan stays the mapped file (nothing is copied); any other file is kept as the
 // same four float32 a point, around an origin of its own.

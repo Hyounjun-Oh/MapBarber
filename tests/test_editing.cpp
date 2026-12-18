@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Labeling by hand against tests/golden/editing: the Python editor's own functions, called one after the other on the
 // demo street. After every step the selection, all labels, suggestions and boxes must be the same.
 #include <catch2/catch_test_macros.hpp>

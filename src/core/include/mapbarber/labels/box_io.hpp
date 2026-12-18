@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // 3D boxes of a cloud or frame (boxes.save / boxes.load of the Python version): `name.boxes.json` or
 // `boxes/<frame>.json`, in the sensor frame. Field order and number formatting follow Python's json.dump, so a
 // file read and written back by either version is the same file.

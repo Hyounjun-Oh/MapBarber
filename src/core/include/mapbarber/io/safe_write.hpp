@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Writing files so that a failure half-way never leaves a damaged file behind (Python: safeio.replacing).
 //
 // The data goes to `.<stem>.part<ext>` beside the target, which replaces the target only when writing finished;

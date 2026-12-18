@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Zip archives as NumPy uses them for .npz: read one entry (stored or deflated, zip64 sizes) and write deflated
 // entries exactly as numpy.savez_compressed does through Python's zipfile (force_zip64, date 1980-01-01, rw-------).
 #pragma once

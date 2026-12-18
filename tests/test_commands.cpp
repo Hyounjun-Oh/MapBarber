@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The commands a tool server offers (session/commands.hpp): what they answer, and what they refuse - paths outside
 // the allowed folders, links that lead out, arguments that do not fit, requests that are not requests.
 #include <catch2/catch_test_macros.hpp>

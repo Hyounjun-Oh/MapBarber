@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Distances between clicked points: kept, drawn in the view and written out in the panel. Every measurement stays
 // until it is removed; the list chooses the one whose details are shown (measure_panel.py of the Python version).
 #pragma once

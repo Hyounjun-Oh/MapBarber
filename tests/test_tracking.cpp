@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Automatic 3D box labeling against tests/golden/tracking: tracking.py on made-up objects, and the editor's own
 // track_boxes / track_again on the demo street, both run by the Python version.
 #include <catch2/catch_test_macros.hpp>

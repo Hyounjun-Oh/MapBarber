@@ -15,11 +15,7 @@
 
 **ロボット地図のための理髪店。** OctoMap のボクセル地図、点群、ROS の 2D 占有格子地図を整理・編集し、点群と LiDAR スキャン列にラベルを付けます。すべてオフラインで、ひとつのウィンドウで動きます。1 億点の点群も 2 秒で表示されます。
 
-![C++](https://img.shields.io/badge/C%2B%2B-20-blue)
-![Qt](https://img.shields.io/badge/Qt-6-41cd52)
-![platform](https://img.shields.io/badge/platform-Linux-lightgrey)
-![license](https://img.shields.io/badge/license-MIT-green)
-![MCP](https://img.shields.io/badge/MCP-auto--labeling-8a2be2)
+<p align="center"><sub>C++20 · Qt 6 · Linux · MIT ライセンス · MCP オートラベリング</sub></p>
 
 <table align="center">
   <tr>
@@ -92,6 +88,13 @@ Claude Code・Claude Desktop・ChatGPT (Codex CLI)・Gemini CLI への登録方�
 
 このリポジトリ内: [MCP](../MCP.md) (言語モデル用ツール) · [設計](../DESIGN.md) (構成・メモリ・バージョン 1 と同じ結果を保つ方法)。
 
-## ライセンス
+## ライセンスと出典の表示
 
-[MIT](../../LICENSE) — 商用を含め自由に使用・改変・再配布できます。依存ライブラリはそれぞれのライセンスに従います (Qt 6 LGPL-3.0、Eigen MPL-2.0、nlohmann/json MIT、`third_party` の nanoflann は BSD、`share/fonts` のフォントは SIL Open Font License)。アニメーションに使った KITTI データの出典は上に記しました。
+MapBarber は [MIT ライセンス](../../LICENSE) のオープンソースです。Copyright © 2026 Hyounjun Oh — 著作権は著作者にあり、ライセンスはその条件のもとで、商用を含め誰でも使用・改変・再配布できるよう許諾します。
+
+**MapBarber を使うときは出典を表示してください。**
+
+- MapBarber またはそのコードの相当部分を複製・配布するときは、著作権表示と MIT ライセンス全文を含めなければなりません (ライセンスの条件)。すべてのソースファイルの先頭に著作権表示があります。
+- MapBarber で作った、または MapBarber から派生したソフトウェア・データセット・論文・動画などには出典を明記しなければなりません: *MapBarber by Hyounjun Oh — https://github.com/Hyounjun-Oh/MapBarber*。論文では [CITATION.cff](../../CITATION.cff) (GitHub の “Cite this repository”) のとおりに引用してください。
+
+依存ライブラリはそれぞれのライセンスに従います (Qt 6 LGPL-3.0、Eigen MPL-2.0、nlohmann/json MIT、`third_party` の nanoflann は BSD、`share/fonts` のフォントは SIL Open Font License)。KITTI のデータを含む画像 (`docs/media/home.webp`、`home_ko.webp`、`view.png`) は MIT ではなく CC BY-NC-SA 3.0 に従います。すべてのサードパーティ作品とライセンス: [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)。

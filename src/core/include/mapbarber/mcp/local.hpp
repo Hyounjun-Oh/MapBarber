@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The line between a MapBarber window and the MCP program that speaks for it: a Unix socket in the user's own runtime
 // folder. No network port is ever opened. Only processes of the same user get through: the folder is the user's alone
 // (0700), the socket too (0600), and whoever connects is asked for by the kernel (SO_PEERCRED) and shut out when it is

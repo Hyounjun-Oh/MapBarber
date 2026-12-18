@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // What cuts and boxes up the scene, the same for points and voxels: a box, a slice plane and the visible range, as
 // numbers in the panel and as arrows to pull in the view.
 #pragma once

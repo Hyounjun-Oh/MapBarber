@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Label classes by number (labels.ClassList of the Python version): presets, colours, roles, and the
 // labels.yaml text both versions read and write. Class 0 always exists and means "not labeled".
 #pragma once

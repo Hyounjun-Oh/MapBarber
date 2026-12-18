@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // A folder of LiDAR frames with their poses (frames.Sequence of the Python version), for the plain layouts:
 // KITTI odometry / SemanticKITTI (velodyne/), KITTI raw (velodyne_points/data/) and any folder of scans.
 //

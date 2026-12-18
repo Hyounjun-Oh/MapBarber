@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Feather files (version 2 = the Apache Arrow IPC file format), read without the Arrow library: Argoverse 2 keeps its
 // LiDAR sweeps, poses and cuboids in them. The Python version reads them with pyarrow.
 //

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // 2D occupancy grids against tests/golden/grids: reading and writing of map_server pairs, every editing operation, and
 // the ways between grids and voxel maps, all made by the Python version's own functions.
 #include <catch2/catch_test_macros.hpp>

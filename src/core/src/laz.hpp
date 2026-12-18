@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The only place that talks to LASzip (its header puts `using namespace std` into the global namespace, so it stays
 // in laz.cpp). Points cross this boundary as uncompressed LAS records.
 #pragma once

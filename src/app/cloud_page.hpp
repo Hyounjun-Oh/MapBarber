@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The tab for points: a point cloud, a folder of frames or a sequence of a dataset. What labeling and editing mean
 // lives in session::LabelEditor; here its functions are tied to mouse, keys and panel, and the result is drawn.
 #pragma once

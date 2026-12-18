@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // A k-d tree over 3D points (nanoflann), standing in for scipy's cKDTree. It keeps a view of the points, so they
 // must outlive it; its own memory (index and nodes) is booked under memory::Category::Index.
 #pragma once

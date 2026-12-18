@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Point filters of the point cloud editor (cloud.py): they only select; the editor removes what they find.
 #pragma once
 

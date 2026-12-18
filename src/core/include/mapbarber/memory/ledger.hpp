@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Process-wide account of the memory MapBarber's own buffers hold, by category, with an optional limit.
 //
 // Every owning buffer (memory::Buffer, memory::BitSet) registers its bytes here when it allocates and gives

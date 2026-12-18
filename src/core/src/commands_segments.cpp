@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Labeling by pieces of objects instead of by a brush (session/commands.hpp): segments, choosing whole segments,
 // streaks of points along the rays of a scanner, labels that keep off the objects they only touch, and the checks
 // that find what bled over anyway.

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Point files: PCD (ascii, binary), PLY (ascii, binary either endianness), text (.xyz .txt .csv), raw LiDAR
 // .bin scans, .npy arrays and LAS/LAZ (las.hpp) — read into a RecordTable and written back like the Python version's
 // formats.py. .npz point archives are read by their centers / points / xyz array.

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 """Small fonts for Korean, Japanese and Chinese, for computers that have none: share/fonts/*.otf.
 
     python3 tools/make_fonts.py        (needs fontTools and the fonts of the package fonts-noto-cjk)

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // A read-only memory map of a whole file (RAII). Frames on disk are read through these views without
 // copying: the OS pages them in on use and may drop them under pressure, so they are not booked in the Ledger.
 #pragma once

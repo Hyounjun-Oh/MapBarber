@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Benchmark layouts (export.py of the Python version): a SemanticKITTI sequence folder and the OpenPCDet custom
 // dataset files.
 #pragma once

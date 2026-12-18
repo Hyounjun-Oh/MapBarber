@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The work without a window as a program of its own, for computers without Qt: `mapbarber-cli map.bt --info`,
 // `mapbarber-cli scan.pcd -o map.bt` … (mapbarber/cli/commandline.hpp). Grids are read and written as YAML with PGM
 // only: PNG and BMP need the window's program.

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The MCP server of MapBarber: a program a client such as Claude Code starts and talks to over standard input and
 // output (one JSON-RPC message a line). Nothing is ever printed to standard output but answers; what a person should
 // know goes to standard error.

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The main window: tabs, menus, keys and questions. What a document is and what can be done with it lives in its page
 // (page.hpp); menus and toolbar are made for the page on top.
 #pragma once

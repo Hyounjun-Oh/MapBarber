@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Automatic 3D box labeling (Labeling.track_boxes / track_again of the Python version's editor), without a window.
 //
 // Every box made or corrected by hand is a starting point: its object is followed through the frames shown, its

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // A set of voxels in cubic chunks of 64 cells, and the class of each voxel, both kept in bricks of 8 x 8 x 8 cells:
 // adding, removing and asking cost the same in a map of a thousand voxels and of ten million, and an edit touches
 // the chunks it lies in only. A brick of cells takes 64 bytes, so the surfaces of a typical map cost 1 to 2 bytes a

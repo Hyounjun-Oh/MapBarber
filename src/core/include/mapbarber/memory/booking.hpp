@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Books bytes that a library or a std container holds (nanoflann's tree, a temporary vector) in the Ledger for as
 // long as the booking lives, so the account stays complete even where memory is not a memory::Buffer.
 #pragma once

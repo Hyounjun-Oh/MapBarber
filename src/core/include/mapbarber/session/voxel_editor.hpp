@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The voxel map editor without any window (voxel_editor.py and label_tools.VoxelLabeling): OctoMap files and voxel
 // archives, what is visible, selecting, adding, deleting and labeling voxels, with undo, and saving. Keys are those
 // of algo/voxels.hpp.

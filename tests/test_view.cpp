@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The camera of the 3D view and the document model, without a window.
 #include <catch2/catch_test_macros.hpp>
 

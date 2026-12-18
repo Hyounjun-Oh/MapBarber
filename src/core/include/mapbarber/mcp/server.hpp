@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The Model Context Protocol (MCP) as far as tools need it: JSON-RPC 2.0, one message a line. No transport here -
 // lines come in through receive() and go out through `send` - so the same code serves the program that talks over
 // standard input and output and the window that talks over a socket.

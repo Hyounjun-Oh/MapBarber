@@ -1,3 +1,10 @@
+Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+Noto is a trademark of Google Inc.
+
+The fonts in this folder (NotoSansCJK*-interface.otf) are subsets of Noto Sans CJK made for MapBarber: they hold
+only the characters its interface uses. They keep the copyright notices of Noto Sans CJK and do not use the
+Reserved Font Name.
+
 This Font Software is licensed under the SIL Open Font License,
 Version 1.1.
 

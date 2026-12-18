@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Commands on a document as JSON in, JSON out, without a window: what an MCP server (or any other program) offers as
 // tools. Looking is always offered. Changing the document in memory is offered as suggestions - labels the user
 // still has to accept - unless direct edits were allowed; writing files only when that was allowed, and then only

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Draws frames of points, boxes and axes with OpenGL 3.3, in whatever context and framebuffer are current.
 //
 // A frame is one buffer holding its scan as the file has it (float32 x y z intensity), its pose a matrix, its labels

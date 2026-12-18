@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Opening a folder of frames or one sequence of a benchmark dataset (`folder::part`) — datasets.py of the Python
 // version. Readers: nuScenes, Argoverse 2 and KITTI object / tracking / raw tracklets, tried in this order.
 #pragma once

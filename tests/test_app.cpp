@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The window itself: real mouse and key events, and what ends up in which pixel. Needs a display with OpenGL 3.3 (a
 // private Xvfb will do): ctest runs it only when DISPLAY is set.
 #include <QApplication>

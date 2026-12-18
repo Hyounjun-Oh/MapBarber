@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // The 3D view: mouse navigation and tools as in the Python version, and drawing through SceneRenderer.
 //   left: turn · middle, or Space + left: move · right or wheel: zoom
 //   with the ruler: click two points (Shift: along one axis only)

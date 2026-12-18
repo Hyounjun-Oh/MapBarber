@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Labeling without a window: selecting points, giving them classes and objects, 3D boxes, undo and saving (the logic
 // of label_tools.py and cloud_editor.py of the Python version). The window only calls it and draws the result.
 //

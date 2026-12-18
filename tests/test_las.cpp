@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // LAS and LAZ against tests/golden/las: files laspy wrote in every point format, what the Python version reads from
 // them and what it writes. Written files are compared by what they hold: the generating software and the date differ,
 // and so do the bytes of a LAZ file between compressors; the points must be the same bytes.

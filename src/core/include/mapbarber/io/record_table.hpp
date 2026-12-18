@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Per-point records with every field a file holds — the C++ form of the Python version's NumPy record array.
 //
 // Records are packed (no padding) exactly like the NumPy dtypes the Python version builds, so a binary PCD body

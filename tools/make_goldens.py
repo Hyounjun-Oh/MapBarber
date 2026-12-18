@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 """Golden files for the C++ port, made by the Python version (the reference implementation).
 
     MAPBARBER_PY=~/mapbarber ~/mapbarber/.venv/bin/python tools/make_goldens.py

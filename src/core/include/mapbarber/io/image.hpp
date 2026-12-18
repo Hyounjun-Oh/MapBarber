@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Pictures, as far as the photos taken with a scan need them: PNG read and written by the program itself (8-bit grey,
 // RGB, RGBA and 16-bit grey, as depth images are), and JPEG read through libjpeg when the program was built with it.
 #pragma once

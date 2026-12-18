@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // KITTI 3D object, KITTI tracking and KITTI raw tracklets: boxes, label files and sequences (kitti.py of the
 // Python version). KITTI boxes live in the rectified camera frame (bottom centre, h w l, rotation_y about camera y);
 // MapBarber boxes in the LiDAR frame (geometric centre, l w h, yaw about z).

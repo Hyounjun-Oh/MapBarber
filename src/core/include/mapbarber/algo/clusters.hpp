@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Grouping points: connected groups, votes, planes, surface normals, and the connected-object pick
 // (labels.py of the Python version).
 #pragma once

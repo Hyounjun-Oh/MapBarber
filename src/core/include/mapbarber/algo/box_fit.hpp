@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
+
 // Upright 3D boxes fitted to an object's points (boxes.heading / body / fit of the Python version).
 #pragma once
 
