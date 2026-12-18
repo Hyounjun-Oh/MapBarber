@@ -152,6 +152,8 @@ gemini mcp add -s user mapbarber-window /path/to/MapBarber/build/app/mapbarber-m
 
 웹의 ChatGPT 처럼 인터넷 너머의 MCP 서버에만 붙는 클라이언트는 쓸 수 없습니다. MapBarber 는 일부러 네트워크 포트를 열지 않습니다. 눈으로 보고 라벨링하려면 도구가 돌려주는 그림을 모델에게 넘기는 클라이언트가 필요합니다(Claude, Gemini CLI 는 넘깁니다). 그림이 없어도 점 수·범위·목록은 씁니다. MapBarber 를 새로 빌드한 뒤에는 창과 클라이언트를 다시 시작해야 새 프로그램이 돕니다.
 
+작업을 지켜보려면 창 서버(`--window`)를 등록하세요. 창 없는 서버만 등록한 클라이언트에게 "뷰어에서" 작업하라고 하면, 가짜 마우스·키보드 입력으로 창을 조작하려 할 수 있습니다(Codex 에서 실제로 있었습니다). MapBarber 도구만 쓰라고 말해 주세요 — 서버 안내문과 아래 라벨링 skill 도 같은 것을 알려 줍니다.
+
 ### 순서대로
 
 1. **한 번 빌드:** `./mapbarber.sh` (없는 것을 설치하고 창과 함께 `build/app/mapbarber-mcp` 를 만듭니다).
@@ -174,6 +176,21 @@ gemini mcp add -s user mapbarber-window /path/to/MapBarber/build/app/mapbarber-m
 > *Label every point of the frames in front with the SemanticKITTI classes, make a 3D box for each car, pedestrian and cyclist, check your work with find_problems, and tell me what saving would write.*
 
 서버가 모델에게 잘 칠하는 법을 알려 줍니다: 클라우드를 물체 경계에서 끊기는 세그먼트로 나누고, 그림·올가미·사진으로 고르되 세그먼트 단위로 맞추고, 물체마다 따로 칠하고, 세그먼트 안에서만 빈 곳을 채우고, `find_problems` 가 아무것도 찾지 못할 때까지 되풀이합니다. 모든 단계가 창에 보이고 Ctrl+Z 로 되돌릴 수 있습니다. 사람 손 없이 속도·정확도를 재려면 서버를 창 없이 `--allow-edits --allow-writes --eval-dir DIR` 로 띄웁니다: 모든 호출이 기록되고 `snapshot` 이 라벨을 `DIR` 에 씁니다.
+
+### 라벨링 skill
+
+[`skills/mapbarber-labeling`](../../skills/mapbarber-labeling/SKILL.md) 은 모델에게 잘 라벨링하는 법을 알려 줍니다: 클라우드 360° 전체를 읽고 장면 메모를 쓰고, 덩어리와 세그먼트로 나누고, 덩어리마다 크기·모양·위치·맥락·사진으로 판단하고(애매하면 증거 투표), 지면을 띠로 나누고, 물체마다 알맞은 크기와 방향으로 박스를 만들고, 프레임마다 점검합니다. [Agent Skill](https://agentskills.io) 형식이라 `SKILL.md` 하나를 Claude, ChatGPT (Codex), Gemini 가 똑같이 읽습니다.
+
+```bash
+# Claude Code
+mkdir -p ~/.claude/skills && cp -r skills/mapbarber-labeling ~/.claude/skills/
+# ChatGPT (Codex CLI) and Gemini CLI both read ~/.agents/skills
+mkdir -p ~/.agents/skills && cp -r skills/mapbarber-labeling ~/.agents/skills/
+# or, in Gemini CLI only
+gemini skills install https://github.com/Hyounjun-Oh/MapBarber.git --path skills/mapbarber-labeling
+```
+
+클라이언트를 다시 시작하세요. MapBarber 로 라벨링해 달라고 하면 skill 이 스스로 불려 옵니다. 이름으로 부르려면 Claude Code 는 `/mapbarber-labeling`, Codex 는 `$mapbarber-labeling` 입니다(Codex 와 Gemini CLI 는 `/skills` 로 목록을 봅니다). 프로젝트 폴더(`.claude/skills/`, `.agents/skills/`)에 복사하면 그 프로젝트에서만 씁니다.
 
 ### 잘 안 될 때
 
@@ -198,13 +215,13 @@ gemini mcp add -s user mapbarber-window /path/to/MapBarber/build/app/mapbarber-m
 
 [MIT](../../LICENSE) © 2026 Hyounjun Oh. 복사본에는 저작권 표시를 남기고, MapBarber 를 쓴 결과물에는 다음과 같이 인용해야 합니다.
 
-> H. Oh, *MapBarber*, v2.0.0, 2026. https://github.com/Hyounjun-Oh/MapBarber
+> H. Oh, *MapBarber*, v2.0.1, 2026. https://github.com/Hyounjun-Oh/MapBarber
 
 ```bibtex
 @software{oh2026mapbarber,
   author  = {Oh, Hyounjun},
   title   = {MapBarber},
-  version = {2.0.0},
+  version = {2.0.1},
   year    = {2026},
   url     = {https://github.com/Hyounjun-Oh/MapBarber}
 }

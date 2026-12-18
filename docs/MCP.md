@@ -45,6 +45,10 @@ MCP servers only over the internet (such as ChatGPT on the web) cannot be used: 
 `picture` and `photos` return images, so they are of use only with clients that pass images to the model (Claude and
 Gemini CLI do).
 
+A labeling skill for the model — how to read a scan, decide each cluster, box objects and check a frame — is in
+[`skills/mapbarber-labeling`](../skills/mapbarber-labeling/SKILL.md); how to add it to Claude, Codex or Gemini:
+[README › Labeling skill](../README.md#labeling-skill).
+
 ### Step by step (in the window)
 
 1. Build once: `./mapbarber.sh`.

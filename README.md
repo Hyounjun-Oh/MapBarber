@@ -152,6 +152,8 @@ or in `~/.gemini/settings.json`:
 
 ChatGPT on the web and other clients that reach MCP servers only over the internet cannot be used: MapBarber opens no network port, by design. Labeling by sight needs a client that passes the images of tools to the model (Claude and Gemini CLI do); without pictures the model still has counts, extents and lists. After rebuilding MapBarber, restart the window and the client so that both run the new program.
 
+To watch the work, register the window server (`--window`). A client given only the windowless server and asked to work "in the viewer" may try to operate the window with simulated mouse and keyboard input (this has happened with Codex): tell it to use the MapBarber tools only — the server and the labeling skill below tell it too.
+
 ### Step by step
 
 1. **Build once:** `./mapbarber.sh` (it installs what is missing and builds `build/app/mapbarber-mcp` with the window).
@@ -177,6 +179,21 @@ Open a scan in the window, then ask, for example:
 > *Label every point of the frames in front with the SemanticKITTI classes, make a 3D box for each car, pedestrian and cyclist, check your work with find_problems, and tell me what saving would write.*
 
 The server tells the model how to work well: split the cloud into segments that stop at object borders, choose by pictures, lassos and photos, snap the choice to segments, paint each object as its own object, fill the gaps inside segments, and repeat until `find_problems` reports nothing. You see every step in the window and can take any of them back with Ctrl+Z. For measuring speed and accuracy without your hand, run the server on its own with `--allow-edits --allow-writes --eval-dir DIR`: every call is recorded and `snapshot` writes the labels into `DIR`.
+
+### Labeling skill
+
+[`skills/mapbarber-labeling`](skills/mapbarber-labeling/SKILL.md) teaches the model how to label well: read all 360° of the cloud, write a scene note, split it into clusters and segments, decide each cluster by size, shape, place, context and photo (an evidence vote when unsure), divide the ground into bands, box every object with sensible sizes and headings, and check every frame. It is an [Agent Skill](https://agentskills.io) — one `SKILL.md` that Claude, ChatGPT (Codex) and Gemini read alike:
+
+```bash
+# Claude Code
+mkdir -p ~/.claude/skills && cp -r skills/mapbarber-labeling ~/.claude/skills/
+# ChatGPT (Codex CLI) and Gemini CLI both read ~/.agents/skills
+mkdir -p ~/.agents/skills && cp -r skills/mapbarber-labeling ~/.agents/skills/
+# or, in Gemini CLI only
+gemini skills install https://github.com/Hyounjun-Oh/MapBarber.git --path skills/mapbarber-labeling
+```
+
+Restart the client. The skill comes in by itself when you ask to label with MapBarber; to call it by name, use `/mapbarber-labeling` in Claude Code or `$mapbarber-labeling` in Codex (`/skills` lists the skills in Codex and Gemini CLI). Copying it into a project instead (`.claude/skills/`, `.agents/skills/`) keeps it to that project.
 
 ### When something does not work
 
@@ -211,13 +228,13 @@ Needs g++ 11 or later (C++20), CMake 3.22 (3.25 for the presets), Eigen, nlohman
 
 [MIT](LICENSE) © 2026 Hyounjun Oh. Keep the copyright notice in copies, and cite MapBarber in work that uses it:
 
-> H. Oh, *MapBarber*, v2.0.0, 2026. https://github.com/Hyounjun-Oh/MapBarber
+> H. Oh, *MapBarber*, v2.0.1, 2026. https://github.com/Hyounjun-Oh/MapBarber
 
 ```bibtex
 @software{oh2026mapbarber,
   author  = {Oh, Hyounjun},
   title   = {MapBarber},
-  version = {2.0.0},
+  version = {2.0.1},
   year    = {2026},
   url     = {https://github.com/Hyounjun-Oh/MapBarber}
 }

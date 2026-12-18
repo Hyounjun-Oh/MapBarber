@@ -80,7 +80,7 @@ claude mcp add mapbarber-window -- "$PWD/build/app/mapbarber-mcp" --window
 claude mcp add mapbarber -- "$PWD/build/app/mapbarber-mcp" --root /data/lidar --allow-edits --allow-pictures
 ```
 
-Claude Code・Claude Desktop・ChatGPT (Codex CLI)・Gemini CLI への登録方法は [英語版 README](../../README.md#connect-your-assistant) にあります。手順とトラブル対処は [Step by step](../../README.md#step-by-step)・[When something does not work](../../README.md#when-something-does-not-work) (英語) にあります。どのクライアントでも登録するサーバーは同じ `build/app/mapbarber-mcp --window` (ウィンドウなしなら `--root <フォルダ> --allow-edits --allow-pictures`) です。
+Claude Code・Claude Desktop・ChatGPT (Codex CLI)・Gemini CLI への登録方法は [英語版 README](../../README.md#connect-your-assistant) にあります。手順とトラブル対処は [Step by step](../../README.md#step-by-step)・[When something does not work](../../README.md#when-something-does-not-work) (英語) にあります。どのクライアントでも登録するサーバーは同じ `build/app/mapbarber-mcp --window` (ウィンドウなしなら `--root <フォルダ> --allow-edits --allow-pictures`) です。 ラベル付けのやり方をモデルに教える Agent Skill は [`skills/mapbarber-labeling`](../../skills/mapbarber-labeling/SKILL.md) にあります (入れ方: [Labeling skill](../../README.md#labeling-skill))。
 
 ネットワークポートは開かず、指定したフォルダ以下のファイルだけを開き、下見と確認なしには何も書き込まず、ファイルを削除したりコードを実行したりするツールはありません。すべてのオプション・ツール・安全規則: [docs/MCP.md](../MCP.md) (韓国語)。
 
@@ -94,13 +94,13 @@ Claude Code・Claude Desktop・ChatGPT (Codex CLI)・Gemini CLI への登録方�
 
 [MIT](../../LICENSE) © 2026 Hyounjun Oh。複製物には著作権表示を残し、MapBarber を使った成果物では次のように引用してください。
 
-> H. Oh, *MapBarber*, v2.0.0, 2026. https://github.com/Hyounjun-Oh/MapBarber
+> H. Oh, *MapBarber*, v2.0.1, 2026. https://github.com/Hyounjun-Oh/MapBarber
 
 ```bibtex
 @software{oh2026mapbarber,
   author  = {Oh, Hyounjun},
   title   = {MapBarber},
-  version = {2.0.0},
+  version = {2.0.1},
   year    = {2026},
   url     = {https://github.com/Hyounjun-Oh/MapBarber}
 }

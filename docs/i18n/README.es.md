@@ -80,7 +80,7 @@ claude mcp add mapbarber-window -- "$PWD/build/app/mapbarber-mcp" --window
 claude mcp add mapbarber -- "$PWD/build/app/mapbarber-mcp" --root /data/lidar --allow-edits --allow-pictures
 ```
 
-Cómo registrar el servidor en Claude Code, Claude Desktop, ChatGPT (Codex CLI) y Gemini CLI está en el [README en inglés](../../README.md#connect-your-assistant). Paso a paso y solución de problemas: [Step by step](../../README.md#step-by-step), [When something does not work](../../README.md#when-something-does-not-work) (en inglés). El servidor es el mismo en todos los clientes: `build/app/mapbarber-mcp --window` (sin ventana, `--root <carpeta> --allow-edits --allow-pictures`).
+Cómo registrar el servidor en Claude Code, Claude Desktop, ChatGPT (Codex CLI) y Gemini CLI está en el [README en inglés](../../README.md#connect-your-assistant). Paso a paso y solución de problemas: [Step by step](../../README.md#step-by-step), [When something does not work](../../README.md#when-something-does-not-work) (en inglés). El servidor es el mismo en todos los clientes: `build/app/mapbarber-mcp --window` (sin ventana, `--root <carpeta> --allow-edits --allow-pictures`). Un Agent Skill que enseña al modelo a etiquetar bien está en [`skills/mapbarber-labeling`](../../skills/mapbarber-labeling/SKILL.md) (instalación: [Labeling skill](../../README.md#labeling-skill)).
 
 No se abre ningún puerto de red, solo se abren archivos bajo las carpetas indicadas, no se escribe nada sin una prueba y una confirmación, y ninguna herramienta borra archivos ni ejecuta código. Todas las opciones, las herramientas y las reglas de seguridad: [docs/MCP.md](../MCP.md) (en coreano).
 
@@ -94,13 +94,13 @@ En este repositorio: [MCP](../MCP.md) (herramientas para un modelo de lenguaje) 
 
 [MIT](../../LICENSE) © 2026 Hyounjun Oh. Las copias conservan el aviso de copyright, y los trabajos que usen MapBarber deben citarlo así:
 
-> H. Oh, *MapBarber*, v2.0.0, 2026. https://github.com/Hyounjun-Oh/MapBarber
+> H. Oh, *MapBarber*, v2.0.1, 2026. https://github.com/Hyounjun-Oh/MapBarber
 
 ```bibtex
 @software{oh2026mapbarber,
   author  = {Oh, Hyounjun},
   title   = {MapBarber},
-  version = {2.0.0},
+  version = {2.0.1},
   year    = {2026},
   url     = {https://github.com/Hyounjun-Oh/MapBarber}
 }

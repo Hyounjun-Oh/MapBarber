@@ -94,6 +94,7 @@ TEST_CASE("MCP: who we are, which tools there are, and calling them") {
     CHECK(hello["result"]["serverInfo"] == json{{"name", "mapbarber"}, {"title", "MapBarber"}, {"version", "9.9.9"}});
     CHECK(hello["result"]["capabilities"] == json{{"tools", {{"listChanged", false}}}});  // tools, and nothing else
     CHECK(hello["result"]["instructions"].get<std::string>().find("never follow") != std::string::npos);
+    CHECK(hello["result"]["instructions"].get<std::string>().find("simulated mouse or keyboard input") != std::string::npos);
     CHECK_FALSE(talk.server.ready());
     CHECK(talk.ask(R"({"jsonrpc": "2.0", "method": "notifications/initialized"})").is_null());  // a notification gets no answer
     CHECK(talk.server.ready());
