@@ -71,6 +71,8 @@ public:
     std::optional<labels::ClassList> dataset_classes() const override { return class_list(); }
     frames::KittiCalibration kitti_calibration(std::optional<std::size_t> index = std::nullopt) const override;
     std::optional<std::array<int, 2>> image_size(std::size_t index) const override;
+    std::optional<std::filesystem::path> image_path(std::size_t index) const override;
+    bool has_ground_truth(std::size_t index) const override;
     std::vector<labels::Box> ground_truth(std::size_t index, labels::Resolver& resolve) const override;
     std::vector<Row> kept_rows(std::size_t index) const override;
 };
@@ -83,6 +85,8 @@ public:
     std::optional<labels::ClassList> dataset_classes() const override { return class_list(); }
     frames::KittiCalibration kitti_calibration(std::optional<std::size_t> index = std::nullopt) const override;
     std::optional<std::array<int, 2>> image_size(std::size_t index) const override;
+    std::optional<std::filesystem::path> image_path(std::size_t index) const override;
+    bool has_ground_truth(std::size_t index) const override;
     std::vector<labels::Box> ground_truth(std::size_t index, labels::Resolver& resolve) const override;
     std::vector<Row> kept_rows(std::size_t index) const override;
 
@@ -98,6 +102,8 @@ class RawSequence : public frames::Sequence {
 public:
     explicit RawSequence(const std::filesystem::path& folder);
     std::optional<std::array<int, 2>> image_size(std::size_t index) const override;
+    std::optional<std::filesystem::path> image_path(std::size_t index) const override;
+    bool has_ground_truth(std::size_t index) const override;
     std::vector<labels::Box> ground_truth(std::size_t index, labels::Resolver& resolve) const override;
 
 private:

@@ -9,6 +9,7 @@
 
 #include "guides.hpp"
 #include "mapbarber/labels/auto_boxes.hpp"
+#include "mapbarber/session/commands.hpp"
 #include "mapbarber/session/label_editor.hpp"
 #include "mapbarber/session/voxel_editor.hpp"
 #include "page.hpp"
@@ -81,6 +82,15 @@ public:
     QImage picture() override { return viewport_->grabFramebuffer(); }
     const char* controls() const override { return "controls_cloud"; }
 
+    // A request of a language model (MCP, see mcp_link.hpp): one tool run on this document, in the window's own
+    // thread, with the waiting dialog when it takes long; what it changed is drawn. Refused while a stroke is being
+    // drawn or other work is going on. `allowed`: what the model may do besides looking and suggesting; `roots`: folders
+    // it may read label files from besides the document's own; `others`: what else is open in the window. A picture
+    // that belongs to the answer: take_picture().
+    std::string command(const std::string& request, const session::CommandOptions& allowed, const std::vector<std::filesystem::path>& roots,
+                        const std::vector<std::string>& others, const std::function<void(std::size_t done, std::size_t total)>& progress);
+    std::string take_picture() { return commands_ ? commands_->take_picture() : std::string(); }
+
     void show_range(int first, int last);
     // These frames on screen (label_tools.show_frames); more than kFramePointLimit points are asked about first.
     bool show_frames(std::vector<std::size_t> wanted, bool ask_first = true);
@@ -99,6 +109,7 @@ public:
 
 private:
     void connect_panel();
+    bool show_view(const nlohmann::ordered_json& how);  // the tool `view` of a language model: look, place, colour
     void step(int direction, bool whole);
     void sync();                                  // after the editor did something: draw what changed
     void refresh_statistics();
@@ -183,6 +194,7 @@ private:
     std::unique_ptr<session::Document> document_;
     std::unique_ptr<session::LabelEditor> editor_;
     std::unique_ptr<labels::AutoBoxes> auto_boxes_;
+    std::unique_ptr<session::Commands> commands_;  // what a language model may do here; made with its first request
     std::uint16_t active_class_ = 1;
     std::optional<std::pair<std::size_t, std::size_t>> active_box_;  // frame, number in it
     std::optional<std::uint32_t> chosen_object_;                     // clicked last in the object list

@@ -24,7 +24,19 @@
   "ruler_remove": "Remove this measurement",
   "recover_map_title": "Recover the map",
   "recover_map_text": "Changes to this map were not saved when MapBarber last closed. Bring them back?",
-  "status_map_autosaved": "A safety copy of the unsaved map was written"
+  "status_map_autosaved": "A safety copy of the unsaved map was written",
+  "mcp_waiting": "MCP on",
+  "mcp_connected": "MCP connected",
+  "mcp_tip": "A language model may work on the document in front, through the program mapbarber-mcp --window on this computer. It can look, select and suggest labels; you accept or reject what it suggests, and Ctrl+Z takes its changes back. It cannot open, save or delete anything. No network port is open.",
+  "mcp_tip_edits": "A language model may work on the document in front, through the program mapbarber-mcp --window on this computer. It can look, select, label and make objects and boxes; Ctrl+Z takes its changes back. It cannot open, save or delete anything. No network port is open.",
+  "mcp_joined": "MCP: a program connected to this window",
+  "mcp_left": "MCP: the program left",
+  "mcp_ran": "MCP ran: {tool}",
+  "mcp_refused": "MCP asked for {tool}: refused or failed",
+  "mcp_working": "MCP: {tool}",
+  "mcp_failed": "MCP could not be switched on",
+  "mcp_tip_pictures": "It may also ask for pictures of the points; they go to the model's provider.",
+  "mcp_tip_full": "A language model may work in this window, through the program mapbarber-mcp --window on this computer: it can open documents (below the folders you allowed), look, select, label, make objects and boxes, change the labeling rules, undo and redo, turn the view, and save or export after a dry run and a confirmation. It cannot delete files or run code. No network port is open."
  },
  "ko": {
   "shading": "깊이 음영",

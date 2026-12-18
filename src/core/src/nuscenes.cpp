@@ -283,6 +283,8 @@ io::Labels NuScenesSequence::labels(std::size_t index) const {
     return out;
 }
 
+bool NuScenesSequence::has_ground_truth(std::size_t index) const { return annotations_.count(samples_[index]["token"].get<std::string>()) > 0; }
+
 std::vector<labels::Box> NuScenesSequence::ground_truth(std::size_t index, labels::Resolver& resolve) const {
     std::vector<labels::Box> out;
     const auto it = annotations_.find(samples_[index]["token"].get<std::string>());

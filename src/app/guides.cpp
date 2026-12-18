@@ -111,6 +111,19 @@ std::pair<Eigen::Vector3d, Eigen::Vector3d> Guides::box() const {
     return out;
 }
 
+void Guides::set_clip(const Clip& clip) {
+    soon_.stop(), pulled_.reset();
+    for (std::size_t a = 0; a < 3; ++a)
+        set_quietly(c_.range[2 * a], clip.low[static_cast<int>(a)]), set_quietly(c_.range[2 * a + 1], clip.high[static_cast<int>(a)]);
+    {
+        const QSignalBlocker a(c_.sliced), b(c_.axis), k(c_.keep);
+        c_.sliced->setChecked(clip.sliced), c_.axis->setCurrentIndex(clip.axis), c_.keep->setCurrentIndex(clip.below ? 0 : 1);
+    }
+    set_quietly(c_.position, clip.position), set_quietly(c_.tilt[0], clip.tilt[0]), set_quietly(c_.tilt[1], clip.tilt[1]);
+    centre_ = clip.centre, mode_ = {clip.sliced, clip.axis};
+    set_texts(), draw(), apply();
+}
+
 void Guides::set_box(const Eigen::Vector3d& low, const Eigen::Vector3d& high) {
     for (std::size_t a = 0; a < 3; ++a) set_quietly(c_.box[2 * a], low[static_cast<int>(a)]), set_quietly(c_.box[2 * a + 1], high[static_cast<int>(a)]);
     c_.show_box->setChecked(true), draw();

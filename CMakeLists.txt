@@ -38,6 +38,7 @@ add_library(mapbarber_core
     src/core/src/voxels.cpp
     src/core/src/filters.cpp
     src/core/src/clusters.cpp
+    src/core/src/segments.cpp
     src/core/src/ground.cpp
     src/core/src/box_fit.cpp
     src/core/src/concepts.cpp
@@ -53,6 +54,16 @@ add_library(mapbarber_core
     src/core/src/feather.cpp
     src/core/src/las.cpp
     src/core/src/commandline.cpp
+    src/core/src/commands.cpp
+    src/core/src/commands_edit.cpp
+    src/core/src/commands_picture.cpp
+    src/core/src/commands_photos.cpp
+    src/core/src/commands_segments.cpp
+    src/core/src/image.cpp
+    src/core/src/mcp_server.cpp
+    src/core/src/confine.cpp
+    src/core/src/local.cpp
+    src/core/src/window_client.cpp
     src/core/src/laz.cpp
     src/core/src/argoverse.cpp
     src/core/src/tracking.cpp
@@ -82,6 +93,15 @@ if(NOT LZ4_INCLUDE_DIR OR NOT LZ4_LIBRARY OR NOT ZSTD_INCLUDE_DIR OR NOT ZSTD_LI
 endif()
 target_include_directories(mapbarber_core SYSTEM PRIVATE ${LZ4_INCLUDE_DIR} ${ZSTD_INCLUDE_DIR})
 target_link_libraries(mapbarber_core PRIVATE ${LZ4_LIBRARY} ${ZSTD_LIBRARY})
+# libjpeg reads the colour photos taken with a scan (tool `photos`); without it only PNG photos are read.
+find_package(JPEG)
+if(JPEG_FOUND)
+    message(STATUS "JPEG photos: ${JPEG_LIBRARIES}")
+    target_link_libraries(mapbarber_core PRIVATE JPEG::JPEG)
+    target_compile_definitions(mapbarber_core PRIVATE MAPBARBER_JPEG=1)
+else()
+    message(STATUS "JPEG photos: libjpeg not found, only PNG photos are read")
+endif()
 # LASzip reads and writes LAZ; without it LAS still works and LAZ files are refused with a reason.
 find_path(LASZIP_INCLUDE_DIR laszip/laszip_api.h)
 find_library(LASZIP_LIBRARY NAMES laszip)
@@ -111,25 +131,26 @@ endif()
 add_executable(mapbarber-cli tools/mapbarber_cli.cpp)
 target_link_libraries(mapbarber-cli PRIVATE mapbarber_core)
 target_compile_definitions(mapbarber-cli PRIVATE MAPBARBER_VERSION="${PROJECT_VERSION}")
-add_executable(sequence_memory tools/sequence_memory.cpp)
-target_link_libraries(sequence_memory PRIVATE mapbarber_core)
-add_executable(sequence_info tools/sequence_info.cpp)
-target_link_libraries(sequence_info PRIVATE mapbarber_core)
-add_executable(track_run tools/track_run.cpp)
-target_link_libraries(track_run PRIVATE mapbarber_core)
-add_executable(export_run tools/export_run.cpp)
-target_link_libraries(export_run PRIVATE mapbarber_core)
-add_executable(p2_run tools/p2_run.cpp)
-target_link_libraries(p2_run PRIVATE mapbarber_core ZLIB::ZLIB)
+add_executable(mapbarber-mcp tools/mapbarber_mcp.cpp)
+target_link_libraries(mapbarber-mcp PRIVATE mapbarber_core)
+target_compile_definitions(mapbarber-mcp PRIVATE MAPBARBER_VERSION="${PROJECT_VERSION}")
+# Local development tools (tools/dev, not part of the repository) are built when they are there.
+file(GLOB MAPBARBER_DEV_TOOLS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/dev/*.cpp)
+foreach(source IN LISTS MAPBARBER_DEV_TOOLS)
+    get_filename_component(name ${source} NAME_WE)
+    add_executable(${name} ${source})
+    target_link_libraries(${name} PRIVATE mapbarber_core ZLIB::ZLIB)
+endforeach()
 
 if(MAPBARBER_TESTS)
     find_package(Catch2 3 REQUIRED)
     find_package(octomap REQUIRED)  # to check our files with the real library
     include(CTest)
     include(Catch)
-    add_executable(mapbarber_tests tests/test_memory.cpp tests/test_formats.cpp tests/test_frames.cpp tests/test_octree.cpp tests/test_labels.cpp tests/test_algo.cpp tests/test_datasets.cpp tests/test_nuscenes.cpp tests/test_tracking.cpp tests/test_view.cpp tests/test_editing.cpp tests/test_voxels.cpp tests/test_points.cpp tests/test_grids.cpp tests/test_argoverse.cpp tests/test_las.cpp tests/test_cli.cpp)
+    add_executable(mapbarber_tests tests/test_memory.cpp tests/test_formats.cpp tests/test_frames.cpp tests/test_octree.cpp tests/test_labels.cpp tests/test_algo.cpp tests/test_datasets.cpp tests/test_nuscenes.cpp tests/test_tracking.cpp tests/test_view.cpp tests/test_editing.cpp tests/test_voxels.cpp tests/test_points.cpp tests/test_grids.cpp tests/test_argoverse.cpp tests/test_las.cpp tests/test_cli.cpp tests/test_commands.cpp tests/test_mcp.cpp)
     target_link_libraries(mapbarber_tests PRIVATE mapbarber_core octomap Catch2::Catch2WithMain nlohmann_json::nlohmann_json)
-    target_compile_definitions(mapbarber_tests PRIVATE MAPBARBER_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden")
+    target_compile_definitions(mapbarber_tests PRIVATE MAPBARBER_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden" MAPBARBER_MCP_PROGRAM="$<TARGET_FILE:mapbarber-mcp>" MAPBARBER_VERSION="${PROJECT_VERSION}")
+    add_dependencies(mapbarber_tests mapbarber-mcp)  # one test starts the server and talks to it
     catch_discover_tests(mapbarber_tests)
 endif()
 
@@ -144,6 +165,7 @@ if(MAPBARBER_APP)
             src/app/panel.cpp src/app/ruler.cpp src/app/guides.hpp src/app/guides.cpp src/app/voxel_page.hpp src/app/voxel_page.cpp
             src/app/viewport.cpp
             src/app/timeline.cpp
+            src/app/mcp_link.hpp src/app/mcp_link.cpp
             src/app/i18n.cpp
             src/app/render/gpu.cpp
             src/app/render/scene_renderer.cpp)
@@ -162,7 +184,7 @@ if(MAPBARBER_APP)
             find_package(Qt6 6.2 REQUIRED COMPONENTS Test)
             add_executable(mapbarber_app_tests tests/test_app.cpp src/app/resources.qrc)
             set_target_properties(mapbarber_app_tests PROPERTIES AUTORCC ON)
-            target_compile_definitions(mapbarber_app_tests PRIVATE MAPBARBER_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden")
+            target_compile_definitions(mapbarber_app_tests PRIVATE MAPBARBER_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden" MAPBARBER_VERSION="${PROJECT_VERSION}")
             target_link_libraries(mapbarber_app_tests PRIVATE mapbarber_app Qt6::Test Catch2::Catch2)
         endif()
     else()

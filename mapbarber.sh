@@ -86,7 +86,7 @@ build() {
   [ "$free" -lt "$jobs" ] && jobs="$free"
   [ "$jobs" -lt 1 ] && jobs=1
   say "building (a minute or two) ..."
-  if ! inside "$how" cmake --build "$BUILD" --target mapbarber mapbarber-cli --parallel "$jobs" >>"$LOG" 2>&1; then
+  if ! inside "$how" cmake --build "$BUILD" --target mapbarber mapbarber-cli mapbarber-mcp --parallel "$jobs" >>"$LOG" 2>&1; then
     grep -E "error:|No space left|Killed|cannot find" "$LOG" | tail -n 10 >&2 || true
     return 1
   fi
@@ -110,21 +110,21 @@ from_system() {
   if have apt-get; then
     as_root apt-get update -qq >>"$LOG" 2>&1 || true  # a broken source of some other program is no reason to stop
     apt-cache show qt6-base-dev >/dev/null 2>&1 || { say "this system's packages are too old (no Qt 6)"; return 1; }
-    wanted=(g++ cmake make qt6-base-dev libqt6opengl6-dev libgl-dev libopengl-dev libgl1-mesa-dri libeigen3-dev nlohmann-json3-dev zlib1g-dev liblz4-dev libzstd-dev)
+    wanted=(g++ cmake make qt6-base-dev libqt6opengl6-dev libgl-dev libopengl-dev libgl1-mesa-dri libeigen3-dev nlohmann-json3-dev zlib1g-dev liblz4-dev libzstd-dev libjpeg-dev)
     for name in "${wanted[@]}"; do if apt-cache show "$name" >/dev/null 2>&1; then known+=("$name"); fi; done
     say "installing: ${known[*]}"
     as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${known[@]}" >>"$LOG" 2>&1
   elif have dnf; then
     dnf -q list qt6-qtbase-devel >/dev/null 2>&1 || { say "this system's packages are too old (no Qt 6)"; return 1; }
-    wanted=(gcc-c++ cmake make qt6-qtbase-devel mesa-libGL-devel libglvnd-devel mesa-dri-drivers eigen3-devel json-devel zlib-devel lz4-devel libzstd-devel)
+    wanted=(gcc-c++ cmake make qt6-qtbase-devel mesa-libGL-devel libglvnd-devel mesa-dri-drivers eigen3-devel json-devel zlib-devel lz4-devel libzstd-devel libjpeg-turbo-devel)
     say "installing: ${wanted[*]}"
     as_root dnf install -y "${wanted[@]}" >>"$LOG" 2>&1
   elif have pacman; then
-    wanted=(gcc cmake make qt6-base libglvnd mesa eigen nlohmann-json zlib lz4 zstd)
+    wanted=(gcc cmake make qt6-base libglvnd mesa eigen nlohmann-json zlib lz4 zstd libjpeg-turbo)
     say "installing: ${wanted[*]}"
     as_root pacman -S --needed --noconfirm "${wanted[@]}" >>"$LOG" 2>&1
   elif have zypper; then
-    wanted=(gcc-c++ cmake make qt6-base-common-devel qt6-widgets-devel qt6-opengl-devel qt6-openglwidgets-devel qt6-concurrent-devel Mesa-libGL-devel libglvnd-devel eigen3-devel nlohmann_json-devel zlib-devel liblz4-devel libzstd-devel)
+    wanted=(gcc-c++ cmake make qt6-base-common-devel qt6-widgets-devel qt6-opengl-devel qt6-openglwidgets-devel qt6-concurrent-devel Mesa-libGL-devel libglvnd-devel eigen3-devel nlohmann_json-devel zlib-devel liblz4-devel libzstd-devel libjpeg8-devel)
     say "installing: ${wanted[*]}"
     as_root zypper --non-interactive install --no-recommends "${wanted[@]}" >>"$LOG" 2>&1
   else

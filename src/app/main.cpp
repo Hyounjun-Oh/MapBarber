@@ -66,8 +66,19 @@ int main(int argc, char** argv) {
     const QCommandLineOption frames("frames", "frames to show, such as 0-49", "first-last"), colour("colour", "height, intensity, class, instance or rgb", "mode"),
         view("view", "iso, top, front or side", "name"), zoom("zoom", "zoom factor after fitting", "factor", "1"), size("size", "window size", "WxH"),
         language("language", "en, ko, ja, zh, de or es", "code"), spin("spin", "turn the view this many times and report how long pictures take", "pictures"),
-        picture("screenshot", "write a picture of the window and quit, without showing it", "file.png");
-    parser.addOptions({frames, colour, view, zoom, size, language, spin, picture});
+        picture("screenshot", "write a picture of the window and quit, without showing it", "file.png"),
+        mcp("mcp", "let a language model work on the document in front, through the program mapbarber-mcp --window on this computer (MCP): it looks, selects "
+                   "and suggests labels for you to accept. Off without this option; no network port is opened"),
+        mcp_edits("mcp-edits", "as --mcp, and the model may also label directly and make objects and boxes (Ctrl+Z takes it back)"),
+        mcp_pictures("mcp-pictures", "as --mcp, and the model may also ask for pictures of the points (they go to the model's provider)"),
+        mcp_writes("mcp-writes", "as --mcp, and the model may also save and export, after a dry run and a confirmation"),
+        mcp_control("mcp-control", "as --mcp, and the model may also open documents (below --mcp-root or beside what you opened), change the labeling rules, "
+                                   "undo and redo any step, and turn the view"),
+        mcp_full("mcp-full", "everything a model may do in the window: --mcp-edits --mcp-pictures --mcp-writes --mcp-control"),
+        mcp_root("mcp-root", "a folder below which the model may open documents in the window (with --mcp-control or --mcp-full; may be given more than once)", "folder"),
+        mcp_eval("mcp-eval-dir", "a folder for measuring: the model may write snapshots of the labels into it without asking (tool `snapshot`), and every call it "
+                                 "makes is recorded there (mcp_calls.jsonl)", "folder");
+    parser.addOptions({frames, colour, view, zoom, size, language, spin, picture, mcp, mcp_edits, mcp_pictures, mcp_writes, mcp_control, mcp_full, mcp_root, mcp_eval});
     parser.process(app);
 
     mapbarber::app::MainWindow window(parser.value(language));
@@ -76,6 +87,27 @@ int main(int argc, char** argv) {
         if (parts.size() == 2) window.resize(parts[0].toInt(), parts[1].toInt());
     }
     if (parser.isSet(picture)) window.setAttribute(Qt::WA_DontShowOnScreen), window.set_unattended(true);
+    if (parser.isSet(mcp) || parser.isSet(mcp_edits) || parser.isSet(mcp_pictures) || parser.isSet(mcp_writes) || parser.isSet(mcp_control) || parser.isSet(mcp_full) ||
+        parser.isSet(mcp_eval)) {
+        const bool all = parser.isSet(mcp_full);
+        mapbarber::session::CommandOptions allowed;
+        allowed.edits = all || parser.isSet(mcp_edits), allowed.pictures = all || parser.isSet(mcp_pictures);
+        allowed.writes = all || parser.isSet(mcp_writes), allowed.control = all || parser.isSet(mcp_control);
+        if (parser.isSet(mcp_eval)) {  // checked here, so that a wrong folder is said at once
+            std::error_code ec;
+            const std::filesystem::path folder = std::filesystem::absolute(parser.value(mcp_eval).toStdString(), ec);
+            if (ec || !std::filesystem::is_directory(folder, ec)) return std::fprintf(stderr, "mapbarber: --mcp-eval-dir: not a folder: %s\n", qUtf8Printable(parser.value(mcp_eval))), 2;
+            allowed.eval_folder = std::filesystem::canonical(folder, ec);
+        }
+        std::vector<std::filesystem::path> roots;
+        for (const auto& root : parser.values(mcp_root)) roots.emplace_back(root.toStdString());
+        if (window.enable_mcp(allowed, roots))
+            std::fprintf(stderr, "mapbarber: MCP is on (looking and suggesting%s%s%s%s). A model connects through: mapbarber-mcp --window\n", allowed.edits ? ", editing" : "",
+                         allowed.pictures ? ", pictures" : "", allowed.writes ? ", saving and exporting after confirmation" : "", allowed.control ? ", opening documents, rules, undo, view" : "");
+        if (!allowed.eval_folder.empty()) std::fprintf(stderr, "mapbarber: snapshots and the record of calls go to %s\n", allowed.eval_folder.c_str());
+        else
+            std::fprintf(stderr, "mapbarber: MCP could not be switched on: %s\n", qUtf8Printable(window.last_error()));
+    }
     window.show();
     QElapsedTimer timer;
     QTimer::singleShot(0, &window, [&] {

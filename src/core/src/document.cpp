@@ -124,22 +124,7 @@ std::unique_ptr<Document> Document::open(const std::string& path) {
     std::unique_ptr<Document> out(new Document());  // the constructor is private
     out->path_ = path, out->source_ = path;
     const auto format = io::detect(path);
-    if (format == io::Format::Frames) {
-        out->sequence_ = datasets::open_sequence(path);
-        out->classes_ = exporting::classes_of(*out->sequence_);
-        out->names_ = out->sequence_->names();
-        out->frames_.resize(out->names_.size());
-        const Frame& first = out->frame(0);
-        out->intensity_ = first.scan.has_value();
-        if (first.scan) out->fields_ = {"intensity"};
-        if (!first.scan) {
-            const auto table = out->sequence_->load(0);
-            out->intensity_ = !table.synthetic && table.has("intensity");
-            out->fields_ = fields_of(table);
-        }
-        out->rgb_ = !first.rgb.empty();
-        return out;
-    }
+    if (format == io::Format::Frames) return open(path, datasets::open_sequence(path));
     if (format == io::Format::Bt || format == io::Format::Ot || format == io::Format::Yaml || format == io::Format::Pgm ||
         format == io::Format::Png || format == io::Format::Bmp)
         throw std::runtime_error(fs::path(path).filename().string() + ": a map, not a point cloud");
@@ -219,7 +204,7 @@ bool Document::labeled(std::size_t index) const {
 bool Document::boxed(std::size_t index) const {
     if (frames_[index]) return !frames_[index]->boxes.empty();
     std::error_code ec;
-    return sequence_ && (!sequence_->dataset().empty() || fs::is_regular_file(sequence_->box_path(index), ec));
+    return sequence_ && (fs::is_regular_file(sequence_->box_path(index), ec) || sequence_->has_ground_truth(index));
 }
 
 Frame& Document::frame(std::size_t index) {
@@ -270,6 +255,25 @@ std::pair<double, double> Document::range_of(const std::vector<std::size_t>& sho
 
 std::pair<double, double> Document::height_range(const std::vector<std::size_t>& shown) {
     return range_of(shown, [](const io::KittiPoint& p, const Eigen::Matrix4d& pose) { return pose(2, 0) * p.x + pose(2, 1) * p.y + pose(2, 2) * p.z + pose(2, 3); });
+}
+
+std::unique_ptr<Document> Document::open(const std::string& path, std::unique_ptr<frames::Sequence> sequence) {
+    std::unique_ptr<Document> out(new Document());  // the constructor is private
+    out->path_ = path, out->source_ = path;
+    out->sequence_ = std::move(sequence);
+    out->classes_ = exporting::classes_of(*out->sequence_);
+    out->names_ = out->sequence_->names();
+    out->frames_.resize(out->names_.size());
+    const Frame& first = out->frame(0);
+    out->intensity_ = first.scan.has_value();
+    if (first.scan) out->fields_ = {"intensity"};
+    if (!first.scan) {
+        const auto table = out->sequence_->load(0);
+        out->intensity_ = !table.synthetic && table.has("intensity");
+        out->fields_ = fields_of(table);
+    }
+    out->rgb_ = !first.rgb.empty();
+    return out;
 }
 
 void Document::use_poses(const std::filesystem::path& path) {

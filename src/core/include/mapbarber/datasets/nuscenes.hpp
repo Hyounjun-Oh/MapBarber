@@ -45,6 +45,7 @@ public:
     NuScenesSequence(const std::filesystem::path& root, const std::string& part);
 
     std::optional<labels::ClassList> dataset_classes() const override;
+    bool has_ground_truth(std::size_t index) const override;
     std::vector<labels::Box> ground_truth(std::size_t index, labels::Resolver& resolve) const override;
     // The work folder's label file, else panoptic (class and instance), else lidarseg, else none.
     io::Labels labels(std::size_t index) const override;

@@ -59,6 +59,9 @@ class Document {
 public:
     // Throws std::runtime_error / std::system_error when the path holds nothing that can be shown.
     static std::unique_ptr<Document> open(const std::string& path);
+    // The same for a sequence that is open already (`path` as it was given for it): for callers that look at what a
+    // sequence would read before any frame is read.
+    static std::unique_ptr<Document> open(const std::string& path, std::unique_ptr<frames::Sequence> sequence);
 
     const std::string& path() const noexcept { return path_; }
     std::string title() const;

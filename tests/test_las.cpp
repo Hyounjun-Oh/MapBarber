@@ -169,7 +169,7 @@ TEST_CASE("LAS and LAZ files are written as Python writes them") {
 }
 
 TEST_CASE("labels that do not fit a LAS class become unclassified") {
-    // as the Python version (since 2026-12-15): point formats 0 to 5 hold classes 0 to 31, 6 to 10 hold 0 to 255
+    // as the Python version: point formats 0 to 5 hold classes 0 to 31, 6 to 10 hold 0 to 255
     const fs::path folder = fs::temp_directory_path() / "mapbarber_las_classes";
     fs::create_directories(folder);
     for (const char* name : {"f3.las", "f6.las"}) {

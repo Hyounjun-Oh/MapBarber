@@ -64,6 +64,10 @@ public:
     // Rows of the dataset's own label file that are not boxes (KITTI DontCare), to write back.
     virtual std::vector<std::vector<std::string>> kept_rows(std::size_t index) const;
     virtual std::optional<std::array<int, 2>> image_size(std::size_t index) const;
+    // The colour photo taken with a frame (KITTI: camera 2's), when the dataset has photos.
+    virtual std::optional<std::filesystem::path> image_path(std::size_t index) const;
+    // Whether ground_truth() may give boxes for a frame (without reading them, where the dataset can tell).
+    virtual bool has_ground_truth(std::size_t index) const;
     // Class and object per point of a frame: its label file, else fields of the frame itself, else none.
     virtual io::Labels labels(std::size_t index) const;
     // False when labels() could only give zeros, so that nothing needs to be read to know it.

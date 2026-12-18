@@ -1,6 +1,7 @@
 // The window itself: real mouse and key events, and what ends up in which pixel. Needs a display with OpenGL 3.3 (a
 // private Xvfb will do): ctest runs it only when DISPLAY is set.
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QFile>
 #include <QImage>
@@ -13,17 +14,31 @@
 #include <QWheelEvent>
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <atomic>
 #include <filesystem>
 #include <fstream>
+#include <future>
+#include <set>
+#include <nlohmann/json.hpp>
 
 #include "main_window.hpp"
 #include "mapbarber/io/cloud_io.hpp"
 #include "mapbarber/labels/boxes.hpp"
+#include "mapbarber/mcp/window.hpp"
+#include "mapbarber/session/commands.hpp"
 #include "mapbarber/memory/ledger.hpp"
 
 namespace fs = std::filesystem;
 using namespace mapbarber;
 using app::Colour;
+
+// Qt's complaints that something of a window was touched from another thread: each of them can end the program.
+std::atomic<int> wrong_thread{0};
+QtMessageHandler qt_default = nullptr;
+void watch_messages(QtMsgType type, const QMessageLogContext& context, const QString& message) {
+    if (message.contains("another thread") || message.contains("different thread") || message.contains("Cannot create children")) ++wrong_thread;
+    if (qt_default) qt_default(type, context, message);
+}
 
 namespace {
 const fs::path kStreet = fs::path(MAPBARBER_GOLDEN_DIR) / "tracking" / "street";
@@ -1100,6 +1115,7 @@ TEST_CASE("from points to voxels to a grid and back, each in a tab; what is chan
 }
 
 int main(int argc, char** argv) {
+    qt_default = qInstallMessageHandler(watch_messages);
     QStandardPaths::setTestModeEnabled(true);  // recovery copies and settings apart from the user's own
     QSurfaceFormat format;
     format.setVersion(3, 3), format.setProfile(QSurfaceFormat::CoreProfile);
@@ -1236,5 +1252,384 @@ TEST_CASE("safety copies of a voxel map and of a grid come back after a crash, a
         CHECK(window.voxels()->editor()->voxels().size() == voxels);
     }
     fs::remove_all(folder);
+}
+
+TEST_CASE("a language model at the window (MCP): off unless asked for; it works on the document in front, the user sees it and takes it back") {
+    using json = nlohmann::ordered_json;
+    const fs::path folder = fs::temp_directory_path() / "mapbarber_mcp_window";
+    fs::remove_all(folder);
+    fs::copy(kStreet, folder, fs::copy_options::recursive);
+    const fs::path sockets = mcp::socket_folder();
+    // What the program `mapbarber-mcp --window` does, from another thread, while the window goes on living.
+    const auto call = [](mcp::WindowClient& model, const char* tool, json arguments = json::object()) {
+        auto pending = std::async(std::launch::async, [&] { return model.call(tool, arguments, nullptr); });
+        while (pending.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready) QTest::qWait(5);
+        return pending.get();
+    };
+    const auto state_of = [](app::MainWindow& window) {
+        for (auto* label : window.statusBar()->findChildren<QLabel*>())
+            if (label->text().startsWith("MCP")) return label->text();
+        return QString();
+    };
+    {
+        app::MainWindow window("en");
+        window.resize(1300, 800), window.set_unattended(true), window.show();
+        REQUIRE(window.open(QString::fromStdString(folder.string())));
+        window.cloud()->show_range(0, 1), window.cloud()->set_colour(Colour::Class), window.page()->look("top"), settle(window);
+        auto& editor = *window.cloud()->editor();
+        // off: no one listens, nothing says MCP
+        CHECK(window.mcp() == nullptr);
+        CHECK(mcp::listening(sockets).empty());
+        CHECK(state_of(window).isEmpty());
+        mcp::WindowClient model(MAPBARBER_VERSION);
+        CHECK(call(model, "info")["error"]["code"] == "no_window");
+
+        // on: the window says so, and says when a program is there
+        REQUIRE(window.enable_mcp());
+        QTest::qWait(20);
+        CHECK(state_of(window) == "MCP on");
+        CHECK(mcp::listening(sockets).size() == 1);
+        const std::size_t dialogs = window.progress_dialogs();  // what a model asks for pops up no dialog: it would take the keyboard and mouse
+        QTest::qWait(50);
+        CHECK(state_of(window) == "MCP on");  // asking whether someone listens is not being there
+        const auto info = call(model, "info");
+        REQUIRE(info["ok"] == true);
+        CHECK(state_of(window) == "MCP connected");
+        CHECK(info["result"]["window"] == true);
+        CHECK(info["result"]["path"] == json{{"data", folder.string()}});
+        CHECK(info["result"]["looked_at"]["count"] == 2);
+        CHECK(info["result"]["may"] == json{{"suggest", true}, {"edit", false}, {"write", false}});
+        CHECK(window.statusBar()->currentMessage().contains("info"));
+
+        // a suggestion: in the window's document, on screen, and one step of the user's undo
+        const Eigen::Vector3d centre(9.0, -3.0, 0.5);
+        const auto around = editor.within(centre, 1.5);
+        REQUIRE(session::count(around) > 50);
+        auto& view = window.cloud()->viewport();
+        std::optional<Eigen::Vector3d> spot;  // a point there that is seen
+        for (const auto p : around.front().ids) {
+            const Eigen::Vector3d world = window.cloud()->document()->frame(around.front().frame).world(p);
+            const auto on = view.camera().project(world, view.width(), view.height());
+            if (on && view.point_at(QPoint(static_cast<int>(std::lround((*on)[0])), static_cast<int>(std::lround((*on)[1]))))) { spot = world; break; }
+        }
+        REQUIRE(spot);
+        const QColor before = at(window, *spot);
+        CHECK_FALSE(window.cloud()->can_undo());
+        const auto made = call(model, "label", {{"class", 3}, {"where", "sphere"}, {"centre", {9.0, -3.0, 0.5}}, {"radius", 3.0}});
+        REQUIRE(made["ok"] == true);
+        const std::size_t suggested = made["result"]["changed"].get<std::size_t>();
+        CHECK(suggested > 100);
+        CHECK(editor.suggestions() == suggested);
+        settle(window);
+        CHECK(at(window, *spot) != before);  // drawn
+        CHECK(window.cloud()->can_undo());
+        CHECK(window.cloud()->dirty());
+        QTest::keyClick(&window, Qt::Key_Z, Qt::ControlModifier);  // the user takes it back
+        settle(window);
+        CHECK(editor.suggestions() == 0);
+        CHECK(at(window, *spot) == before);
+
+        // what is the user's stays the user's: the rules, the user's own steps, opening and saving
+        CHECK(call(model, "rules", {{"rule", "all"}})["error"]["code"] == "not_allowed");
+        CHECK(editor.rule == session::Rule::Unlabeled);
+        CHECK(call(model, "rules")["result"]["rule"] == "unlabeled");
+        CHECK(call(model, "label", {{"class", 3}, {"where", "sphere"}, {"centre", {9.0, -3.0, 0.5}}, {"radius", 3.0}, {"as", "label"}})["error"]["code"] == "invalid_argument");
+        for (const char* tool : {"save", "export", "boxes", "objects", "picture", "view", "clip"}) CHECK(call(model, tool, {{"action", "delete"}})["error"]["code"] == "not_allowed");  // not offered by this window, and said so
+        REQUIRE(editor.label(editor.within({4.0, 6.4, 1.5}, 1.0), 5, false).changed > 0);  // the user labels something
+        CHECK(call(model, "history", {{"action", "undo"}})["error"]["code"] == "not_allowed");
+        CHECK(window.cloud()->can_undo());
+        REQUIRE(call(model, "label", {{"class", 3}, {"where", "sphere"}, {"centre", {9.0, -3.0, 0.5}}, {"radius", 3.0}})["ok"] == true);
+        CHECK(call(model, "history", {{"action", "undo"}})["result"]["done"] == true);  // its own step: yes
+        CHECK(editor.suggestions() == 0);
+        CHECK(call(model, "history", {{"action", "undo"}})["error"]["code"] == "not_allowed");  // below it lies the user's
+        CHECK(call(model, "history", {{"action", "redo"}})["result"]["done"] == true);
+        CHECK(editor.suggestions() == suggested);
+        CHECK(call(model, "open", {{"path", (folder.parent_path() / "elsewhere").string()}})["ok"] == false);
+        CHECK(call(model, "open", {{"path", (fs::path(MAPBARBER_GOLDEN_DIR) / "tracking" / "street").string()}})["ok"] == false);  // another document
+        fs::copy_file(fs::path(MAPBARBER_GOLDEN_DIR) / "formats" / "inputs" / "organized.pcd", folder / "extra.pcd");  // nor one right beside the open one
+        CHECK(call(model, "open", {{"path", (folder / "extra.pcd").string()}})["ok"] == false);
+        CHECK(window.pages().size() == 1);
+        fs::remove(folder / "extra.pcd");
+        CHECK(window.cloud()->document()->path() == folder.string());
+
+        // other frames of the document in front: shown the window's way
+        const std::size_t drawn = view.total();
+        const auto frames = call(model, "open", {{"path", folder.string()}, {"first_frame", 2}, {"last_frame", 4}});
+        REQUIRE(frames["ok"] == true);
+        settle(window);
+        CHECK(editor.shown() == std::vector<std::size_t>{2, 3, 4});
+        CHECK(view.total() > drawn);
+        CHECK(call(model, "open", {{"path", folder.string()}})["result"]["looked_at"]["count"] == 3);  // without frames: as it is
+
+        // choosing points shows on screen too
+        const auto chosen = call(model, "select", {{"by", "sphere"}, {"centre", {9.0, -3.0, 0.5}}, {"radius", 2.0}});
+        CHECK(chosen["result"]["selected"] == editor.selected());
+        CHECK(editor.selected() > 0);
+
+        // a class of its own can be added also where only suggestions are allowed; the user's classes stay as they are
+        const int rows = window.cloud()->panel().classes->topLevelItemCount();
+        REQUIRE(call(model, "classes", {{"action", "add"}, {"name", "cyclist"}})["ok"] == true);
+        CHECK(window.cloud()->panel().classes->topLevelItemCount() == rows + 1);
+        CHECK(call(model, "classes", {{"action", "remove"}, {"number", 4}})["error"]["code"] == "invalid_argument");
+        CHECK(window.cloud()->document()->classes().contains(4));
+        // while the user is in the middle of a stroke, nothing is done from outside
+        emit view.stroke_began();
+        const auto refused = call(model, "label", {{"class", 3}});
+        CHECK(refused["error"]["code"] == "busy");
+        emit view.stroke_ended();
+        CHECK(call(model, "label", {{"class", 3}})["ok"] == true);
+
+        // a second program is told that the window is taken; a tab that is no point cloud is not for these tools
+        mcp::WindowClient other(MAPBARBER_VERSION);
+        const auto taken = call(other, "info");
+        CHECK(taken["error"]["message"].get<std::string>().find("another program") != std::string::npos);
+        window.new_voxels(0.1);
+        settle(window);
+        REQUIRE(window.voxels() != nullptr);
+        CHECK(call(model, "info")["error"]["code"] == "no_document");
+        window.bring_up(window.pages().front());
+        settle(window);
+        CHECK(call(model, "info")["ok"] == true);
+
+        // whatever arrives over the line, the window answers or lets go, and goes on
+        {
+            mcp::Connection raw = mcp::connect(mcp::listening(sockets).front());
+            REQUIRE(raw.open());
+            QTest::qWait(50);
+            const auto said = raw.line(500);
+            REQUIRE(said);
+            CHECK(json::parse(*said)["error"]["code"] == "busy");
+        }
+        model = mcp::WindowClient(MAPBARBER_VERSION);  // the program leaves
+        QTest::qWait(100);
+        CHECK(state_of(window) == "MCP on");
+        {
+            mcp::Connection raw = mcp::connect(mcp::listening(sockets).front());
+            REQUIRE(raw.open());
+            for (int k = 0; k < 50 && state_of(window) != "MCP connected"; ++k) QTest::qWait(10);
+            const auto hello = raw.line(500);
+            REQUIRE(hello);
+            CHECK(json::parse(*hello)["program"] == "mapbarber");
+            const std::size_t suggestions = editor.suggestions();
+            for (const char* noise : {"not JSON at all", "[1, 2, 3]", "{\"tool\": 5}", "{\"tool\": \"label\"}", "{\"tool\": \"label\", \"arguments\": {\"class\": \"three\"}}",
+                                      "{\"tool\": \"rm\", \"arguments\": {\"path\": \"/\"}}", ""}) {
+                INFO(noise);
+                REQUIRE(raw.send(noise));
+                std::optional<std::string> answer;
+                for (int k = 0; k < 200 && !answer; ++k) QTest::qWait(5), answer = raw.line(0);
+                REQUIRE(answer);
+                CHECK(json::parse(*answer)["ok"] == false);
+            }
+            {   // a line that is too long (sent from elsewhere: the window must be let read it)
+                auto sending = std::async(std::launch::async, [&] { return raw.send(std::string(mcp::Connection::kLongestLine + 100, 'x')); });
+                while (sending.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready) QTest::qWait(5);
+                REQUIRE(sending.get());
+            }
+            std::optional<std::string> answer;
+            for (int k = 0; k < 200 && !answer; ++k) QTest::qWait(5), answer = raw.line(0);
+            REQUIRE(answer);
+            CHECK(json::parse(*answer)["ok"] == false);
+            CHECK(editor.suggestions() == suggestions);
+        }
+        for (int k = 0; k < 50 && state_of(window) != "MCP on"; ++k) QTest::qWait(10);
+        {   // one program leaves and the next arrives in the same moment: the next is let in, not told that the window is taken
+            const fs::path socket = mcp::listening(sockets).front();
+            QTest::qWait(50);
+            mcp::Connection first = mcp::connect(socket);
+            REQUIRE(first.open());
+            for (int k = 0; k < 50 && state_of(window) != "MCP connected"; ++k) QTest::qWait(10);
+            REQUIRE(first.line(500));
+            first.close();
+            mcp::Connection next = mcp::connect(socket);
+            REQUIRE(next.open());
+            std::optional<std::string> said;
+            for (int k = 0; k < 100 && !said; ++k) QTest::qWait(5), said = next.line(0);
+            REQUIRE(said);
+            CHECK(json::parse(*said).value("program", "") == "mapbarber");
+        }
+        for (int k = 0; k < 50 && state_of(window) != "MCP on"; ++k) QTest::qWait(10);
+        CHECK(state_of(window) == "MCP on");
+        CHECK(window.progress_dialogs() == dialogs);
+        window.cloud()->show_range(0, 2);  // what the user does still shows one
+        CHECK(window.progress_dialogs() > dialogs);
+    }
+    CHECK(mcp::listening(sockets).empty());  // the window is closed: its socket is gone
+    std::size_t left = 0;
+    for (const auto& entry : fs::directory_iterator(sockets)) left += entry.path().extension() == ".sock";
+    CHECK(left == 0);
+    {   // a window that lets a model edit: labels at once, objects and boxes - and still no saving
+        app::MainWindow window("en");
+        window.resize(1300, 800), window.set_unattended(true), window.show();
+        REQUIRE(window.open(QString::fromStdString(folder.string())));
+        window.cloud()->show_range(0, 1), settle(window);
+        REQUIRE(window.enable_mcp({.edits = true, .pictures = true}));
+        auto& editor = *window.cloud()->editor();
+        mcp::WindowClient model(MAPBARBER_VERSION);
+        CHECK(call(model, "info")["result"]["may"] == json{{"suggest", true}, {"edit", true}, {"write", false}});
+        // pictures, where the window was started to give them: drawn from the document, not grabbed from the screen
+        const auto shown = call(model, "picture", {{"width", 240}, {"height", 180}});
+        REQUIRE(shown["ok"] == true);
+        CHECK(shown["result"]["points_in_picture"].get<std::size_t>() > 1000);
+        const std::string picture = model.take_picture();
+        CHECK(picture.compare(0, 11, "iVBORw0KGgo") == 0);  // a PNG file, as base64
+        CHECK(picture.size() > 1000);
+        CHECK(call(model, "info")["ok"] == true);
+        CHECK(model.take_picture().empty());
+        const auto made = call(model, "label", {{"class", 3}, {"where", "sphere"}, {"centre", {9.0, -3.0, 0.5}}, {"radius", 3.0}, {"as", "label"}, {"own_object", true}});
+        REQUIRE(made["ok"] == true);
+        CHECK(made["result"]["changed"].get<std::size_t>() > 100);
+        CHECK(editor.suggestions() == 0);
+        REQUIRE(call(model, "select", {{"by", "sphere"}, {"centre", {9.0, -3.0, 0.5}}, {"radius", 3.0}})["ok"] == true);
+        CHECK(call(model, "boxes", {{"action", "for_objects"}})["ok"] == true);
+        CHECK(call(model, "save")["error"]["code"] == "not_allowed");
+        CHECK(window.cloud()->dirty());
+        CHECK_FALSE(fs::exists(folder / "labels" / "000001.label"));
+        CHECK_FALSE(fs::exists(folder / "mcp_journal.jsonl"));
+    }
+    {   // a window that hands over control: the model opens documents, sets the rules, turns the view, and saves
+        const fs::path second = fs::temp_directory_path() / "mapbarber_mcp_window_second", apart = fs::temp_directory_path() / "mapbarber_mcp_window_apart";
+        for (const auto& copy : {second, apart}) fs::remove_all(copy), fs::copy(kStreet, copy, fs::copy_options::recursive);
+        app::MainWindow window("en");
+        window.resize(1300, 800), window.set_unattended(true), window.show();
+        settle(window);
+        const fs::path eval = fs::temp_directory_path() / "mapbarber_mcp_window_eval";
+        fs::remove_all(eval), fs::create_directories(eval);
+        REQUIRE(window.enable_mcp({.edits = true, .writes = true, .pictures = true, .control = true, .eval_folder = eval}, {second}));
+        mcp::WindowClient model(MAPBARBER_VERSION);
+        // nothing is open: the model opens a document itself, below the folder that was allowed
+        CHECK(call(model, "info")["error"]["code"] == "no_document");
+        const auto opened = call(model, "open", {{"path", second.string()}, {"first_frame", 0}, {"last_frame", 1}});
+        REQUIRE(opened["ok"] == true);
+        settle(window);
+        REQUIRE(window.cloud() != nullptr);
+        CHECK(window.cloud()->document()->path() == second.string());
+        CHECK(window.cloud()->editor()->shown() == std::vector<std::size_t>{0, 1});
+        CHECK(opened["result"]["looked_at"]["count"] == 2);
+        // elsewhere: refused, and no tab comes of it
+        CHECK(call(model, "open", {{"path", apart.string()}})["error"]["code"] == "not_allowed");
+        CHECK(call(model, "open", {{"path", "street"}})["error"]["code"] == "invalid_argument");
+        CHECK(call(model, "open", {{"path", (second / "nothing").string()}})["ok"] == false);
+        CHECK(window.pages().size() == 1);
+        // what the user opens is in front, and its folder is one the model may open from; the model goes back to the first
+        REQUIRE(window.open(QString::fromStdString(folder.string())));
+        settle(window);
+        const auto front = call(model, "info");
+        CHECK(front["result"]["path"] == json{{"data", folder.string()}});
+        CHECK(front["result"]["also_open_in_window"]["items"] == json::array({json{{"data", second.string()}}}));
+        REQUIRE(call(model, "open", {{"path", second.string()}})["ok"] == true);
+        settle(window);
+        CHECK(window.cloud()->document()->path() == second.string());
+        CHECK(window.pages().size() == 2);
+        auto& page = *window.cloud();
+        auto& editor = *page.editor();
+        // the rules: set, and the panel shows them
+        REQUIRE(call(model, "rules", {{"rule", "all"}, {"hidden", {4}}})["ok"] == true);
+        CHECK(editor.rule == session::Rule::All);
+        CHECK(page.panel().rule->currentIndex() == 1);
+        CHECK(editor.hidden == std::set<std::uint16_t>{4});
+        REQUIRE(call(model, "rules", {{"rule", "unlabeled"}, {"hidden", json::array()}})["ok"] == true);
+        CHECK(page.panel().rule->currentIndex() == 0);
+        // a new class shows in the panel's list, and a class taken away leaves it
+        const int listed = page.panel().classes->topLevelItemCount();
+        const auto added = call(model, "classes", {{"action", "add"}, {"name", "cyclist"}, {"rgb", {10, 200, 30}}});
+        REQUIRE(added["ok"] == true);
+        CHECK(page.panel().classes->topLevelItemCount() == listed + 1);
+        CHECK(page.document()->classes().name(added["result"]["number"].get<long>()) == "cyclist");
+        REQUIRE(call(model, "classes", {{"action", "remove"}, {"number", added["result"]["number"]}})["ok"] == true);
+        CHECK(page.panel().classes->topLevelItemCount() == listed);
+        REQUIRE(call(model, "history", {{"action", "undo"}})["result"]["done"] == true);
+        REQUIRE(call(model, "history", {{"action", "undo"}})["result"]["done"] == true);
+        // clip and slice: the window's panel follows, and what is hidden is not chosen
+        const auto sliced = call(model, "clip", {{"action", "set"}, {"slice_axis", "z"}, {"slice_at", 0.5}, {"low", {-50, -50, -5}}, {"high", {50, 50, 5}}});
+        REQUIRE(sliced["ok"] == true);
+        settle(window);
+        CHECK(page.editor()->clip().sliced);
+        CHECK(std::abs(page.editor()->clip().position - 0.5) < 1e-9);
+        CHECK(page.panel().sliced->isChecked());  // the panel shows the slice the model set
+        CHECK(std::abs(page.panel().position->value() - 0.5) < 1e-6);
+        CHECK(page.panel().axis->currentIndex() == 2);
+        REQUIRE(call(model, "select", {{"by", "all"}, {"of_class", {0, 1, 2, 3, 4, 5, 6, 7, 8}}})["ok"] == true);
+        for (const auto& part : page.editor()->selection())
+            for (const auto p : part.ids) REQUIRE(page.document()->frame(part.frame).world(p)[2] <= 0.5 + 1e-9);
+        CHECK(call(model, "clip", {{"action", "clear"}})["result"]["clip"] == json{{"everything", true}});
+        settle(window);
+        CHECK(page.editor()->clip().everything());
+        // the view turns for the user to see
+        const Eigen::Vector3d eye = page.viewport().camera().eye();
+        REQUIRE(call(model, "view", {{"look", "top"}, {"centre", {9.0, -3.0, 0.5}}, {"span", 8.0}, {"colour", "class"}})["ok"] == true);
+        settle(window);
+        CHECK((page.viewport().camera().eye() - eye).norm() > 0.5);
+        CHECK(std::abs(page.viewport().camera().focus()[0] - 9.0) < 1.0);
+        // any step can be taken back, the user's too
+        REQUIRE(editor.label(editor.within({4.0, 6.4, 1.5}, 1.0), 5, false).changed > 0);
+        CHECK(call(model, "history", {{"action", "undo"}})["result"]["done"] == true);
+        CHECK_FALSE(page.can_undo());
+        // labels, then saving: what would be written first, then the window's own save
+        REQUIRE(call(model, "label", {{"class", 3}, {"where", "sphere"}, {"centre", {9.0, -3.0, 0.5}}, {"radius", 3.0}, {"as", "label"}})["result"]["changed"].get<std::size_t>() > 100);
+        const auto preview = call(model, "save");
+        REQUIRE(preview["ok"] == true);
+        CHECK(preview["result"]["written"] == false);
+        CHECK_FALSE(fs::exists(second / "labels" / "000001.label"));
+        CHECK(call(model, "save", {{"confirm", "surely"}})["error"]["code"] == "invalid_argument");
+        CHECK(call(model, "save", {{"confirm", preview["result"]["confirm"]}})["result"]["written"] == true);
+        CHECK(fs::file_size(second / "labels" / "000001.label") > 1000);
+        CHECK(fs::exists(second / "mcp_journal.jsonl"));
+        CHECK_FALSE(page.dirty());
+        CHECK(window.statusBar()->currentMessage().contains("save"));
+        // and benchmark layouts, into a folder of their own below the work folder
+        const auto plan = call(model, "export", {{"folder", (second / "out").string()}, {"formats", {"semantic"}}});
+        REQUIRE(plan["ok"] == true);
+        CHECK_FALSE(fs::exists(second / "out"));
+        CHECK(call(model, "export", {{"folder", (apart / "out").string()}, {"formats", {"semantic"}}})["error"]["code"] == "not_allowed");
+        CHECK(call(model, "export", {{"folder", (second / "out").string()}, {"formats", {"semantic"}}, {"confirm", plan["result"]["confirm"]}})["result"]["written"] == true);
+        CHECK(fs::exists(second / "out" / "semantic-kitti.yaml"));
+        std::size_t touched = 0;
+        for (const auto& entry : fs::recursive_directory_iterator(apart)) touched += entry.is_regular_file() && entry.path().filename() == "mcp_journal.jsonl";
+        CHECK(touched == 0);
+        // what the window offers, in its own words: this window lets label directly, and take snapshots
+        std::set<std::string> offered_names;
+        for (const auto& tool : model.tools()) {
+            offered_names.insert(tool.name);
+            if (tool.name == "label") CHECK(tool.input_schema["properties"]["as"]["enum"] == json{"suggestion", "label"});
+        }
+        CHECK((offered_names.count("snapshot") == 1 && offered_names.count("view") == 1 && offered_names.count("save") == 1));
+        // choosing and labeling in one call, seen in the window; a snapshot of it for measuring
+        const auto both = call(model, "label", {{"class", 6}, {"as", "label"}, {"overwrite", true}, {"choose", {{"by", "sphere"}, {"centre", {4.0, 6.4, 1.5}}, {"radius", 1.0}}}});
+        REQUIRE(both["ok"] == true);
+        CHECK(both["result"]["changed"].get<std::size_t>() > 0);
+        settle(window);
+        CHECK(window.cloud()->dirty());
+        const auto taken = call(model, "snapshot", {{"name", "after_label"}});
+        REQUIRE(taken["ok"] == true);
+        CHECK(fs::exists(eval / "after_label" / "labels" / "000001.label"));
+        CHECK(fs::exists(eval / "mcp_calls.jsonl"));
+        std::ifstream calls(eval / "mcp_calls.jsonl");
+        std::size_t recorded = 0;
+        for (std::string line; std::getline(calls, line);) recorded += !line.empty();
+        CHECK(recorded >= 10);
+        // a single cloud cleaned through the tools: points chosen and deleted, drawn so, and saved by the window over its file
+        fs::copy_file(fs::path(MAPBARBER_GOLDEN_DIR) / "formats" / "inputs" / "organized.pcd", second / "cloud.pcd");
+        REQUIRE(call(model, "open", {{"path", (second / "cloud.pcd").string()}})["ok"] == true);
+        settle(window);
+        REQUIRE(window.cloud()->document()->path() == (second / "cloud.pcd").string());
+        const auto chosen = call(model, "select", {{"by", "surplus"}, {"leaf", 50.0}});
+        const std::size_t surplus = chosen["result"]["selected"].get<std::size_t>();
+        REQUIRE((surplus > 0 && surplus < 12));
+        const auto gone = call(model, "points", {{"action", "delete_selection"}});
+        REQUIRE(gone["ok"] == true);
+        settle(window);
+        CHECK(window.cloud()->editor()->points_left() == 12 - surplus);
+        CHECK(window.cloud()->can_undo());
+        const auto plan_cloud = call(model, "save");
+        REQUIRE(plan_cloud["ok"] == true);
+        CHECK(plan_cloud["result"]["would_write"]["items"][0] == json{{"data", "cloud.pcd"}});  // the file itself, said so
+        CHECK(plan_cloud["result"]["cloud_written_over"]["points_left"] == 12 - surplus);
+        CHECK(call(model, "save", {{"confirm", plan_cloud["result"]["confirm"]}})["result"]["written"] == true);
+        session::Commands check({second});  // what is in the file now
+        CHECK(check.call("open", {{"path", (second / "cloud.pcd").string()}})["result"]["points"] == 12 - surplus);
+        for (const auto& copy : {second, apart, eval}) fs::remove_all(copy);
+    }
+    fs::remove_all(folder);
+    CHECK(wrong_thread == 0);  // nothing of the window was touched from the thread the tools run in
 }
 

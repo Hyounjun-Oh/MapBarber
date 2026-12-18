@@ -15,6 +15,7 @@
 
 #include "cloud_page.hpp"
 #include "grid_page.hpp"
+#include "mcp_link.hpp"
 #include "voxel_page.hpp"
 
 namespace mapbarber::app {
@@ -46,6 +47,13 @@ public:
     // No dialogs: errors go to the console, questions are answered with yes (tests, pictures).
     void set_unattended(bool on) { unattended_ = on; }
     QString last_error() const { return last_error_; }
+    std::size_t progress_dialogs() const noexcept { return progress_dialogs_; }  // made so far, for tests
+
+    // Lets a language model work on the document in front, through the program `mapbarber-mcp --window` (MCP; off
+    // unless asked for). `allowed`: what it may do besides looking and suggesting; `roots`: folders below which it may
+    // open documents (with control), besides those of what is open already. False: no socket could be made (last_error).
+    bool enable_mcp(session::CommandOptions allowed = {}, std::vector<std::filesystem::path> roots = {});
+    const McpLink* mcp() const noexcept { return mcp_; }
 
     Page* page() const;                           // on top; null: nothing is open
     std::vector<Page*> pages() const;
@@ -85,6 +93,13 @@ private:
     QTabWidget* tabs_;
     QWidget* welcome_;
     QLabel *numbers_, *memory_;
+    McpLink* mcp_ = nullptr;
+    QLabel* mcp_state_ = nullptr;                 // in the status bar while MCP is on: whether a program is connected
+    void show_mcp();
+    McpLink::Answer mcp_request(const std::string& request, const McpLink::Progress& progress);
+    // Opens what a model asked for, or brings it to the front; the refusal as an answer when that may not or cannot be.
+    std::optional<std::string> mcp_open(const std::string& path);
+    std::vector<std::filesystem::path> mcp_roots_;
     void build_welcome();
     bool eventFilter(QObject* target, QEvent* event) override;  // undo and redo also while a number field has the keys
     bool memory_only_backups_ = true;             // unattended: the choice is not written to the settings
@@ -97,6 +112,8 @@ private:
     QTimer autosave_;
     QElapsedTimer status_;
     int busy_ = 0;
+    int mcp_busy_ = 0;
+    std::size_t progress_dialogs_ = 0;                            // a language model's request is being worked on: no dialogs pop up
     bool unattended_ = false;
     QString last_error_;
 };

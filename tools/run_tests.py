@@ -5,8 +5,8 @@
     python3 tools/run_tests.py --display :77 build/debug-asan/mapbarber_app_tests
 
 The program starts in an empty folder of its own and may write below that folder only (Landlock, Linux 5.13 or
-later); HOME and the temporary folder lie in it. On 2026-12-14 a test deleted QDir(""), which is the current
-folder: the whole source tree, with its .git, was gone.
+later); HOME and the temporary folder lie in it, so that a test which deletes QDir("") - the current folder - cannot
+take the source tree with it.
 """
 import ctypes
 import os

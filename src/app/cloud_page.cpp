@@ -1,4 +1,5 @@
 #include "cloud_page.hpp"
+#include <nlohmann/json.hpp>
 
 #include <Eigen/Dense>
 
@@ -16,6 +17,7 @@
 #include <QRegularExpression>
 #include <QSignalBlocker>
 #include <QStandardPaths>
+#include <QThread>
 #include <QVBoxLayout>
 #include <cmath>
 
@@ -733,6 +735,92 @@ void CloudPage::export_boxes() {
         return host_.fail("boxes_export", QString::fromUtf8(error.what()));
     }
     say(tr_("boxes_saved", {{"n", number(rows["boxes"].size())}, {"name", QFileInfo(path).fileName()}}), 8000);
+}
+
+std::string CloudPage::command(const std::string& request, const session::CommandOptions& allowed, const std::vector<std::filesystem::path>& roots,
+                               const std::vector<std::string>& others, const std::function<void(std::size_t, std::size_t)>& progress) {
+    using json = nlohmann::ordered_json;
+    const auto refusal = [](const char* code, const char* message) { return json{{"ok", false}, {"error", {{"code", code}, {"message", message}}}}.dump(); };
+    if (!editor_ || !document_ || document_->path().empty()) return refusal("no_document", "the tab in front holds no document yet");
+    if (stroke_ || host_.is_busy()) return refusal("busy", "the user is in the middle of something in the window: try again in a moment");
+    try {
+        const auto same = [&](const session::CommandOptions& now) {
+            return now.edits == allowed.edits && now.pictures == allowed.pictures && now.writes == allowed.writes && now.control == allowed.control &&
+                   now.eval_folder == allowed.eval_folder;
+        };
+        if (!commands_ || !same(commands_->options())) {
+            // What may be read besides the document itself - label files to take suggestions from - lies in its folder,
+            // or below the folders the user allowed.
+            namespace fs = std::filesystem;
+            const auto [folder, part] = datasets::split(document_->path());
+            std::error_code ec;
+            std::vector<fs::path> all{fs::absolute(fs::is_directory(folder, ec) ? fs::path(folder) : fs::path(folder).parent_path())};
+            for (const auto& root : roots)
+                if (fs::is_directory(root, ec)) all.push_back(root);
+            session::CommandOptions options = allowed;
+            options.window = true;
+            auto commands = std::make_unique<session::Commands>(all, session::CommandLimits{}, options);
+            commands->attach(*document_, *editor_, auto_boxes_.get(), fs::absolute(folder).string() + (part ? "::" + *part : ""));
+            // What touches the window - its panel, its view, its dialogs - is done in the window's own thread, whichever
+            // thread the tool runs in: Qt's widgets may not be touched from another (that ended the program once).
+            const auto in_window = [this](const std::function<bool()>& work) {
+                if (QThread::currentThread() == thread()) return work();
+                bool done = false;
+                QMetaObject::invokeMethod(this, [&] { done = work(); }, Qt::BlockingQueuedConnection);
+                return done;
+            };
+            commands->show_frames = [this, in_window](const std::vector<std::size_t>& frames) { return in_window([&] { return show_frames(frames, false); }); };
+            commands->save_document = [this, in_window] { return in_window([this] { return save(); }); };
+            commands->show_view = [this, in_window](const json& how) { return in_window([&] { return show_view(how); }); };
+            commands->show_clip = [this, in_window](const session::Clip& clip) { return in_window([&] { return guides_->set_clip(clip), true; }); };
+            commands_ = std::move(commands);
+        }
+    } catch (const std::exception&) {
+        return refusal("failed", "this document cannot be worked on from outside the window");
+    }
+    commands_->other_documents = [others] { return others; };
+    const json parsed = json::parse(request, nullptr, false);
+    const std::string tool = parsed.is_object() && parsed.contains("tool") && parsed["tool"].is_string() ? parsed["tool"].get<std::string>() : std::string();
+    std::string answer;
+    if (tool == "open" || tool == "save" || tool == "view" || tool == "clip") {  // done the window's way, in its thread: its own waiting dialogs, questions and panel
+        answer = commands_->call_text(request);
+    } else {
+        const bool done = busy(tr_("mcp_working", {{"tool", QString::fromStdString(tool).left(32)}}), [&](const Report& report) {
+            commands_->progress = [&](std::size_t some, std::size_t all) {
+                report(some, all);
+                if (progress) progress(some, all);
+            };
+            answer = commands_->call_text(request);
+            commands_->progress = nullptr;
+        });
+        if (!done || answer.empty()) answer = refusal("failed", "the request could not be run");
+    }
+    if (tool == "select") selection_chosen();
+    if (tool == "rules") {  // the panel shows the rules as they are now
+        {
+            const QSignalBlocker quiet(panel_->rule);
+            panel_->rule->setCurrentIndex(static_cast<int>(editor_->rule));
+        }
+        panel_->rule_class->setEnabled(editor_->rule == Rule::Only);
+        fill_classes(), show_active(), draw_boxes();
+    }
+    sync();
+    return answer;
+}
+
+bool CloudPage::show_view(const nlohmann::ordered_json& how) {
+    if (how.contains("colour")) {
+        const std::string name = how["colour"].get<std::string>();
+        set_colour(name == "height" ? Colour::Height : name == "intensity" ? Colour::Intensity : name == "class" ? Colour::Class : name == "instance" ? Colour::Instance : Colour::Rgb);
+    }
+    if (how.contains("look")) look(how["look"].get<std::string>().c_str());
+    if (how.contains("centre") && how.contains("span")) {
+        const Eigen::Vector3d centre(how["centre"][0].get<double>(), how["centre"][1].get<double>(), how["centre"][2].get<double>());
+        const Eigen::Vector3d half = Eigen::Vector3d::Constant(how["span"].get<double>() / 2);
+        viewport_->focus(centre - half, centre + half);
+    }
+    viewport_->update();
+    return true;
 }
 
 void CloudPage::sync() {

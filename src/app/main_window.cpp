@@ -1,4 +1,5 @@
 #include "main_window.hpp"
+#include <nlohmann/json.hpp>
 
 #include <QActionGroup>
 #include <QApplication>
@@ -240,6 +241,74 @@ void MainWindow::show_status() {
 
 void MainWindow::say(const QString& text, int milliseconds) { statusBar()->showMessage(text, milliseconds); }
 
+// ---- MCP: a language model working on the document in front (mcp_link.hpp)
+
+bool MainWindow::enable_mcp(session::CommandOptions allowed, std::vector<std::filesystem::path> roots) {
+    if (mcp_) return true;
+    for (const auto& root : roots) {
+        std::error_code ec;
+        if (const auto real = std::filesystem::canonical(root, ec); !ec && std::filesystem::is_directory(real, ec)) mcp_roots_.push_back(real);
+    }
+    try {
+        mcp_ = new McpLink(this, MAPBARBER_VERSION, allowed, [this](const std::string& request, const McpLink::Progress& progress) { return mcp_request(request, progress); });
+    } catch (const std::exception& problem) {
+        last_error_ = QString::fromUtf8(problem.what());
+        return false;
+    }
+    mcp_state_ = new QLabel(this);
+    mcp_state_->setContentsMargins(10, 0, 10, 0);
+    statusBar()->insertPermanentWidget(0, mcp_state_);
+    connect(mcp_, &McpLink::changed, this, [this] {
+        show_mcp();
+        say(tr_(mcp_->connected() ? "mcp_joined" : "mcp_left"), 8000);
+    });
+    connect(mcp_, &McpLink::ran, this, [this](const QString& tool, bool ok) {
+        if (!tool.isEmpty()) say(tr_(ok ? "mcp_ran" : "mcp_refused", {{"tool", tool}}), 8000);
+    });
+    show_mcp();
+    return true;
+}
+
+void MainWindow::show_mcp() {
+    if (!mcp_state_) return;
+    const bool on = mcp_->connected();
+    mcp_state_->setText(tr_(on ? "mcp_connected" : "mcp_waiting"));
+    const auto& allowed = mcp_->allowed();
+    mcp_state_->setToolTip(tr_(allowed.control || allowed.writes ? "mcp_tip_full" : allowed.edits ? "mcp_tip_edits" : "mcp_tip") + (allowed.pictures ? " " + tr_("mcp_tip_pictures") : QString()));
+    mcp_state_->setStyleSheet(on ? "QLabel { color: #1b1d22; background: #f2b84b; border-radius: 3px; font-weight: bold; }" : "QLabel { color: #f2b84b; }");
+}
+
+McpLink::Answer MainWindow::mcp_request(const std::string& request, const McpLink::Progress& progress) {
+    ++mcp_busy_;  // no dialogs pop up while a model's request is worked on
+    struct Done {
+        int& count;
+        ~Done() { --count; }
+    } done{mcp_busy_};
+    const auto refusal = [](const char* code, const char* message) {
+        return McpLink::Answer{nlohmann::ordered_json{{"ok", false}, {"error", {{"code", code}, {"message", message}}}}.dump(), {}};
+    };
+    // A dialog is open, a menu is down or work is going on: the document is not changed under the user's hands.
+    if (busy_ > 0 || QApplication::activeModalWidget() || QApplication::activePopupWidget()) return refusal("busy", "the user is in the middle of something in the window: try again in a moment");
+    const session::CommandOptions allowed = mcp_->allowed();
+    if (allowed.control) {  // another document than the one in front: opened here, as the user would
+        const auto parsed = nlohmann::ordered_json::parse(request, nullptr, false);
+        if (parsed.is_object() && parsed.contains("tool") && parsed["tool"] == "open" && parsed.contains("arguments") && parsed["arguments"].is_object() &&
+            parsed["arguments"].contains("path") && parsed["arguments"]["path"].is_string())
+            if (const auto refused = mcp_open(parsed["arguments"]["path"].get<std::string>())) return McpLink::Answer{*refused, {}};
+    }
+    CloudPage* front = cloud();
+    if (!front || !front->document())
+        return refusal("no_document", allowed.control ? "no point cloud or sequence of frames is in front in the MapBarber window: open one with `open` (voxel maps and 2D grids are not for these tools)"
+                                                      : "no point cloud or sequence of frames is in front in the MapBarber window: the user opens documents there (voxel maps and 2D grids are not for these tools)");
+    std::vector<std::string> others;
+    for (auto* one : pages())
+        if (one != front && !one->path().isEmpty()) others.push_back(one->path().toStdString());
+    McpLink::Answer answer;
+    answer.text = front->command(request, allowed, mcp_roots_, others, progress);
+    answer.picture = front->take_picture();
+    return answer;
+}
+
 // ---- texts, menus and keys
 
 void MainWindow::set_language(const QString& code) {
@@ -258,6 +327,7 @@ void MainWindow::set_texts() {
     QApplication::setFont(font);
     build_welcome();
     memory_->setToolTip(tr_("status_memory_tip"));
+    show_mcp();
     build_actions();
     for (auto* one : pages()) one->set_texts();
     show_current();
@@ -565,14 +635,30 @@ bool MainWindow::busy(const QString& title, const std::function<void(const Host:
     QFutureWatcher<void> watcher;
     QEventLoop loop;
     connect(&watcher, &QFutureWatcher<void>::finished, &loop, &QEventLoop::quit);
-    QProgressDialog dialog(title + " …", cancellable ? tr_("cancel") : QString(), 0, 0, this);
-    stopped_ = false;
-    if (cancellable) connect(&dialog, &QProgressDialog::canceled, this, [this] { stopped_ = true; });
-    dialog.setWindowModality(Qt::WindowModal);
-    dialog.setMinimumDuration(300);
-    dialog.setValue(0);
+    // Work asked for by a language model shows no dialog: a dialog popping up with every request would take the keyboard
+    // and the mouse from whatever the user is doing in another window. How far it is shows in the status bar instead.
+    const bool quiet = mcp_busy_ > 0;
+    std::unique_ptr<QProgressDialog> dialog;
+    if (!quiet) {
+        dialog = std::make_unique<QProgressDialog>(title + " …", cancellable ? tr_("cancel") : QString(), 0, 0, this), ++progress_dialogs_;
+        stopped_ = false;
+        if (cancellable) connect(dialog.get(), &QProgressDialog::canceled, this, [this] { stopped_ = true; });
+        dialog->setWindowModality(Qt::WindowModal);
+        dialog->setMinimumDuration(300);
+        dialog->setValue(0);
+    } else {
+        stopped_ = false;
+        QApplication::setOverrideCursor(Qt::BusyCursor);  // over this program's windows only
+    }
     QTimer look;
-    connect(&look, &QTimer::timeout, &dialog, [&] { if (const auto all = total.load()) dialog.setMaximum(static_cast<int>(all)), dialog.setValue(static_cast<int>(std::min(done.load(), all - 1))); });
+    connect(&look, &QTimer::timeout, this, [&] {
+        const auto all = total.load();
+        if (dialog) {
+            if (all) dialog->setMaximum(static_cast<int>(all)), dialog->setValue(static_cast<int>(std::min(done.load(), all - 1)));
+        } else {
+            say(title + (all ? QString(" %1 %").arg(100 * std::min(done.load(), all) / all) : QString(" …")), 0);
+        }
+    });
     look.start(60);
     ++busy_;  // nothing may read documents that are being changed
     for (auto* one : pages()) one->hold(true);
@@ -583,10 +669,16 @@ bool MainWindow::busy(const QString& title, const std::function<void(const Host:
             error = QString::fromUtf8(problem.what());
         }
     }));
-    if (!watcher.isFinished()) loop.exec(cancellable ? QEventLoop::AllEvents : QEventLoop::ExcludeUserInputEvents);  // the dialog is modal
+    if (!watcher.isFinished()) loop.exec(cancellable && !quiet ? QEventLoop::AllEvents : QEventLoop::ExcludeUserInputEvents);  // the dialog is modal
     watcher.waitForFinished();
     --busy_;
     for (auto* one : pages()) one->hold(busy_ > 0);
+    if (quiet) {
+        QApplication::restoreOverrideCursor();
+        statusBar()->clearMessage();
+        if (!error.isEmpty()) last_error_ = error;  // the model is told through its answer; no dialog waits for the user
+        return error.isEmpty();
+    }
     if (!error.isEmpty()) fail(failure, error);
     return error.isEmpty();
 }
@@ -642,6 +734,53 @@ bool MainWindow::open_cloud(const QString& given) {
     auto* page = new CloudPage(host(), tr_, tabs_);
     add_tab(page), page->show_document(std::move(opened)), filled();
     return true;
+}
+
+std::optional<std::string> MainWindow::mcp_open(const std::string& text) {
+    using json = nlohmann::ordered_json;
+    namespace fs = std::filesystem;
+    const auto refusal = [](const char* code, const char* message) { return json{{"ok", false}, {"error", {{"code", code}, {"message", message}}}}.dump(); };
+    // Below the folders the user allowed, or those of what the user has open: nowhere else.
+    std::vector<fs::path> roots = mcp_roots_;
+    for (auto* one : pages())
+        if (auto* page = qobject_cast<CloudPage*>(one); page && page->document() && !page->path().isEmpty()) {
+            const fs::path folder = fs::absolute(datasets::split(page->path().toStdString()).first);
+            std::error_code ec;
+            roots.push_back(fs::is_directory(folder, ec) ? folder : folder.parent_path());
+        }
+    if (roots.empty()) return refusal("not_allowed", "no folder was allowed to open documents from: the user starts the window with --mcp-root FOLDER, or opens a document there first");
+    std::string joined;
+    try {
+        session::Commands checker(roots);
+        const json checked = checker.checked_path(text);
+        if (!checked.contains("path")) return checked.dump();
+        joined = checked["path"].get<std::string>();
+    } catch (const std::exception&) {
+        return refusal("failed", "the path could not be checked");
+    }
+    if (const CloudPage* front = cloud(); front && front->document() && whole_path(front->path()) == whole_path(QString::fromStdString(joined))) return std::nullopt;  // in front already
+    const auto [folder, part] = datasets::split(joined);
+    try {
+        if (kind_of(folder) != Opens::Cloud) return refusal("invalid_argument", "this is a voxel map or a 2D grid: these tools work on point clouds and LiDAR frames");
+        if (!part) {  // a dataset of several sequences: which one is for the model to say, not for a dialog
+            const auto parts = datasets::parts(folder);
+            if (!parts.empty()) {
+                json names = json::array();
+                for (std::size_t k = 0; k < std::min<std::size_t>(parts.size(), 50); ++k) names.push_back({{"data", session::harmless(parts[k], 96)}});
+                return json{{"ok", false}, {"error", {{"code", "choose_sequence"}, {"message", "this dataset holds several sequences: open one of them as path::sequence"},
+                                                       {"sequences", {{"count", parts.size()}, {"truncated", parts.size() > 50}, {"items", std::move(names)}}}}}}
+                    .dump();
+            }
+        }
+    } catch (const std::exception&) {
+        return refusal("failed", "this could not be read as a point cloud or as frames");
+    }
+    const bool before = unattended_;
+    unattended_ = true;  // no dialogs in the middle of a request: what fails is told to the model
+    const bool opened = open(QString::fromStdString(joined));
+    unattended_ = before;
+    if (!opened) return refusal("failed", "the window could not open this");
+    return std::nullopt;
 }
 
 void MainWindow::new_voxels(double size) {

@@ -15,6 +15,7 @@
 #include "mapbarber/labels/auto_boxes.hpp"
 #include "mapbarber/labels/box_io.hpp"
 #include "mapbarber/memory/ledger.hpp"
+#include "mapbarber/session/commands.hpp"
 #include "mapbarber/session/label_editor.hpp"
 
 namespace fs = std::filesystem;
@@ -569,4 +570,248 @@ TEST_CASE("any numeric field can colour the points, in place of intensity") {
     for (std::size_t p = 0; p < table.size(); ++p) CHECK(frame.points()[p].intensity == static_cast<float>(table.get(p, *table.find("stamp"))));
     document->colour_by("intensity");
     for (std::size_t p = 0; p < table.size(); ++p) CHECK(frame.points()[p].intensity == static_cast<float>(table.get(p, *table.find("intensity"))));
+}
+
+// ---- the same two sessions through the tools a language model is given (session/commands.hpp, MCP step M2): every
+// step a person takes in the editor is one call; what the goldens do to set a scene - writing given point numbers,
+// which no tool offers - is done on the editor behind the tools.
+
+namespace {
+json done(session::Commands& commands, const char* tool, json arguments) {
+    const json answer = commands.call(tool, arguments);
+    INFO(tool << " " << arguments.dump() << " -> " << answer.dump().substr(0, 300));
+    REQUIRE(answer["ok"] == true);
+    return answer["result"];
+}
+}  // namespace
+
+TEST_CASE("the labeling session through the tools: the same state after every step, undo and redo, and the same files") {
+    const fs::path folder = copy_of_street("mapbarber_editing_tools_test");
+    for (const char* name : {"labels/000005.label", "labels/000015.label", "boxes/000005.json", "boxes/000015.json"}) fs::remove(folder / name);
+    {
+        std::ifstream in(kGolden / "editing" / "expected.json");
+        const json steps = json::parse(in);
+        session::Commands commands({folder}, {}, {.edits = true, .writes = true});
+        done(commands, "open", {{"path", folder.string()}, {"first_frame", 0}, {"last_frame", 3}});
+        LabelEditor& editor = *commands.editor();
+        State state;
+        for (const auto index : editor.shown()) {
+            const auto& frame = editor.document().frame(index);
+            state.words[index] = frame.labels.empty() ? std::vector<std::uint32_t>(frame.size()) : std::vector<std::uint32_t>(frame.labels.begin(), frame.labels.end());
+            state.pending[index].assign(frame.size(), false);
+        }
+        const State start = state;
+        for (std::size_t number = 0; number < steps.size(); ++number) {
+            const auto& want = steps[number];
+            const auto& how = want["with"];
+            const std::string what = want["do"].get<std::string>();
+            INFO("step " << number << ": " << what << " " << how.dump());
+            json rules = json::object();
+            for (const char* key : {"rule", "rule_class", "locked", "hidden"})
+                if (how.contains(key)) rules[key] = how[key];
+            if (!rules.empty()) done(commands, "rules", rules);
+            const std::size_t least = how.value("min_points", std::size_t{20});
+            if (what == "select") {
+                done(commands, "select", {{"by", "sphere"}, {"centre", how["centre"]}, {"radius", how["radius"]}, {"how", how["how"]}});
+            } else if (what == "clear_some") {  // not a tool: the first points of a class, by their numbers
+                auto some = editor.with_class(how["cls"].get<std::uint16_t>());
+                some.resize(1), some[0].ids.resize(how["first"].get<std::size_t>());
+                editor.assign(some, std::uint16_t{0}, 0u);
+            } else if (what == "selection_back") {
+                CHECK(done(commands, "select", {{"by", "back"}})["done"] == true);
+            } else if (what == "rectangle") {
+                done(commands, "select", {{"by", "rectangle"}, {"eye", how["eye"]}, {"focus", how["focus"]}, {"up", how["up"]}, {"width", how["width"]}, {"height", how["height"]},
+                                          {"a", how["a"]}, {"b", how["b"]}, {"front_only", how["front"]}});
+            } else if (what == "label_selection") {
+                done(commands, "label", {{"class", how["number"]}, {"as", "label"}});
+            } else if (what == "label") {
+                done(commands, "label", {{"class", how["number"]}, {"where", "sphere"}, {"centre", how["centre"]}, {"radius", how["radius"]}, {"as", "label"}});
+            } else if (what == "smart") {
+                done(commands, "select", {{"by", "smart"}, {"point", how["point"]}, {"mode", how["mode"]}, {"gap", how["gap"]}, {"bend", how.contains("bend") ? how["bend"] : json(0)}});
+            } else if (what == "boxes_for_class") {
+                done(commands, "boxes", {{"action", "for_class"}, {"class", how["number"]}, {"min_points", least}});
+            } else if (what == "split_objects") {
+                done(commands, "objects", {{"action", "split"}, {"class", how["number"]}, {"min_points", least}});
+            } else if (what == "box_from_selection") {
+                CHECK(done(commands, "boxes", {{"action", "from_selection"}, {"min_points", least}})["frame"] == 3);
+            } else if (what == "boxes_for_objects") {
+                done(commands, "boxes", {{"action", "for_objects"}, {"min_points", least}});
+            } else if (what == "refit") {
+                CHECK(done(commands, "boxes", {{"action", "refit"}, {"frame", how["frame"]}, {"box", how["box"]}, {"min_points", least}})["done"] == true);
+            } else if (what == "delete_box") {
+                done(commands, "boxes", {{"action", "delete"}, {"frame", how["frame"]}, {"box", how["box"]}});
+            } else if (what == "dissolve") {
+                done(commands, "objects", {{"action", "dissolve"}, {"object", how["object"]}});
+            } else if (what == "merge") {
+                done(commands, "objects", {{"action", "merge_selection"}});
+            } else if (what == "suggest") {
+                CHECK(done(commands, "label", {{"class", how["number"]}, {"where", "sphere"}, {"centre", how["centre"]}, {"radius", how["radius"]}})["as"] == "suggestion");
+            } else if (what == "accept") {
+                CHECK(done(commands, "info", json::object())["suggested_points"].get<std::size_t>() > 0);
+                CHECK(done(commands, "suggestions", {{"action", "accept"}, {"score", how["score"]}})["changed"].get<std::size_t>() > 0);
+                CHECK(done(commands, "info", json::object())["suggested_points"] == 0);
+            } else if (what == "reject") {
+                done(commands, "suggestions", {{"action", "reject"}});
+            } else if (what == "next_unlabeled") {
+                done(commands, "select", {{"by", "problem"}, {"kind", "next_unlabeled"}, {"gap", how["gap"]}});
+            } else {
+                REQUIRE(what == "start");
+            }
+            std::size_t next = 0;
+            for (const auto& [key, ids] : want["changed"].items())
+                for (const auto& id : ids) {
+                    const auto frame = std::stoul(key), p = id.get<std::size_t>();
+                    state.words[frame][p] = want["cls"][next].get<std::uint32_t>() | (want["inst"][next].get<std::uint32_t>() << 16);
+                    state.pending[frame][p] = want["pending"][next].get<bool>(), ++next;
+                }
+            same(editor, state, want);
+        }
+        // all the way back and forward again, a call a step
+        std::size_t undoable = 0, again = 0;
+        while (done(commands, "history", {{"action", "undo"}})["done"] == true) ++undoable;
+        CHECK(undoable > 12);
+        done(commands, "select", {{"by", "none"}});
+        json first = steps[0];
+        same(editor, start, first);
+        CHECK(done(commands, "info", json::object())["unsaved_changes"] == false);
+        while (done(commands, "history", {{"action", "redo"}})["done"] == true) ++again;
+        CHECK(again == undoable);
+        json last = steps.back();
+        for (auto& [_, ids] : last["selected"].items()) ids = json::array();
+        same(editor, state, last);
+
+        // saving: first what would be written, then - with the word that answer gave - the files themselves
+        const auto preview = done(commands, "save", json::object());
+        CHECK(preview["written"] == false);
+        CHECK(preview["would_write"]["count"] == 10);  // labels and boxes of four frames, the classes, the journal
+        CHECK(preview["would_write"]["items"][0] == json{{"data", "labels/000000.label"}});
+        CHECK(preview["would_write"]["items"][9] == json{{"data", "mcp_journal.jsonl"}});
+        CHECK_FALSE(fs::exists(folder / "labels" / "000001.label"));
+        CHECK_FALSE(fs::exists(folder / "mcp_journal.jsonl"));
+        CHECK(commands.call("save", {{"confirm", "certainly"}})["error"]["code"] == "invalid_argument");
+        CHECK_FALSE(fs::exists(folder / "labels" / "000001.label"));
+        const auto saved = done(commands, "save", {{"confirm", preview["confirm"]}});
+        CHECK((saved["written"] == true && saved["files"] == 10 && saved["unsaved_changes"] == false));
+        for (const char* name : {"000000", "000001", "000002", "000003"}) {
+            INFO(name);
+            CHECK(bytes_of(folder / "labels" / (std::string(name) + ".label")) == bytes_of(kGolden / "editing" / "saved" / "labels" / (std::string(name) + ".label")));
+            const auto mine = json::parse(bytes_of(folder / "boxes" / (std::string(name) + ".json"))), theirs = json::parse(bytes_of(kGolden / "editing" / "saved" / "boxes" / (std::string(name) + ".json")));
+            CHECK(mine["frame"] == theirs["frame"]);
+            CHECK(mine["boxes"].size() == theirs["boxes"].size());
+        }
+        CHECK(bytes_of(folder / "labels.yaml") == bytes_of(kGolden / "editing" / "saved" / "labels.yaml"));
+        // what was done through the tools is on record, call by call
+        std::ifstream journal(folder / "mcp_journal.jsonl");
+        std::size_t entries = 0, summaries = 0;
+        std::string last_at;
+        for (std::string line; std::getline(journal, line);) {
+            const auto entry = json::parse(line);
+            CHECK(entry["source"] == "mcp");
+            if (entry.contains("summary")) {  // what the whole session took: every call, and the time
+                ++summaries;
+                CHECK(entry["summary"]["changing_calls"] == commands.journal().size());
+                CHECK(entry["summary"]["calls"].get<std::size_t>() > commands.journal().size());  // looking counts as well
+                CHECK(entry["summary"]["tool_seconds"].get<double>() > 0);
+                CHECK(entry["summary"]["seconds_since_first_call"].get<double>() >= entry["summary"]["tool_seconds"].get<double>());
+                continue;
+            }
+            ++entries;
+            CHECK((entry.contains("tool") && entry.contains("arguments") && entry.contains("saved")));
+            // when each change was made, and how long its tool took: in order
+            const std::string at = entry["at"].get<std::string>();
+            CHECK((at.size() == 24 && at[10] == 'T' && at.back() == 'Z'));
+            CHECK(at >= last_at);
+            last_at = at;
+            CHECK(entry["ms"].get<double>() >= 0);
+        }
+        CHECK(entries == commands.journal().size());
+        CHECK(entries > 40);
+        CHECK(summaries == 1);
+        CHECK_FALSE(done(commands, "info", json::object()).contains("session"));  // only when asked for
+        const auto session = done(commands, "info", {{"timing", true}})["session"];
+        CHECK(session["calls"].get<std::size_t>() > entries);
+        CHECK(session["failed"] == 1);  // the save with a wrong word
+        // the word of a save does not serve a second time
+        CHECK(commands.call("save", {{"confirm", preview["confirm"]}})["error"]["code"] == "invalid_argument");
+    }
+    fs::remove_all(folder);
+}
+
+TEST_CASE("the review session through the tools: problems chosen, gaps filled, labels carried and read, as in the Python editor") {
+    const fs::path folder = copy_of_street("mapbarber_review_tools_test");
+    {
+        std::ifstream in(kGolden / "review" / "expected.json");
+        const json steps = json::parse(in);
+        session::Commands commands({folder, kGolden / "review"}, {}, {.edits = true, .writes = false});
+        done(commands, "open", {{"path", folder.string()}, {"first_frame", 0}, {"last_frame", 3}});
+        LabelEditor& editor = *commands.editor();
+        auto& document = editor.document();
+        State state;
+        const auto words_of = [&](std::size_t index) {
+            const auto& frame = document.frame(index);
+            return frame.labels.empty() ? std::vector<std::uint32_t>(frame.size()) : std::vector<std::uint32_t>(frame.labels.begin(), frame.labels.end());
+        };
+        for (std::size_t index = 0; index < document.size(); ++index) state.words[index] = words_of(index), state.pending[index].assign(document.frame(index).size(), false);
+        std::size_t points = 0, reports = 0;
+        commands.progress = [&](std::size_t, std::size_t total) { reports += total == 12; };
+        for (std::size_t number = 0; number < steps.size(); ++number) {
+            const auto& want = steps[number];
+            const auto& how = want["with"];
+            const std::string what = want["do"].get<std::string>();
+            INFO("step " << number << ": " << what << " " << how.dump());
+            done(commands, "rules", {{"hidden", how.value("hidden", json::array())}});
+            std::size_t changed = 0;
+            for (const auto& [key, part] : want["changed"].items()) {
+                const auto frame = std::stoul(key);
+                const LabelEditor::Step step(editor);
+                for (std::size_t k = 0; k < part["ids"].size(); ++k) {
+                    const auto p = part["ids"][k].get<std::uint32_t>();
+                    const auto cls = part["cls"][k].get<std::uint16_t>();
+                    const auto object = part["inst"][k].get<std::uint32_t>();
+                    state.words[frame][p] = cls | (object << 16), state.pending[frame][p] = part["pending"][k].get<bool>(), ++changed;
+                    if (what == "write") editor.assign({{frame, {p}}}, cls, object);  // not a tool: given point numbers
+                }
+            }
+            if (how.value("boxes", false)) {  // nor is this one: sizes typed into boxes
+                const LabelEditor::Step step(editor);
+                for (const auto index : editor.shown()) {
+                    auto& mine = editor.edit_boxes(index);
+                    for (std::size_t b = 0; b < mine.size(); ++b)
+                        for (std::size_t a = 0; a < 3; ++a) mine[b].size[a] = want["boxes"][std::to_string(index)][b]["size"][a].get<double>();
+                }
+            }
+            if (what == "strays" || what == "leftovers" || what == "disagreeing") {
+                done(commands, "select", {{"by", "problem"}, {"kind", what}});
+            } else if (what == "take_leftovers") {
+                CHECK(done(commands, "objects", {{"action", "take_leftovers"}})["changed"] == changed);
+            } else if (what == "islands") {
+                done(commands, "select", {{"by", "problem"}, {"kind", "islands"}, {"gap", how["gap"]}, {"largest", how["largest"]}});
+            } else if (what == "conflicts") {
+                done(commands, "select", {{"by", "problem"}, {"kind", "conflicts"}, {"radius", how["radius"]}});
+            } else if (what == "fill_gaps") {
+                CHECK(done(commands, "suggestions", {{"action", "fill_gaps"}, {"radius", how["radius"]}})["changed"] == changed);
+            } else if (what == "propagate") {
+                const auto carried = done(commands, "suggestions", {{"action", "propagate"}, {"radius", how["radius"]}});
+                CHECK((carried["points"] == changed && carried["frames"] == 12));
+                CHECK(reports == 12);
+            } else if (what == "import") {
+                const auto read = done(commands, "suggestions", {{"action", "import"}, {"path", (kGolden / "review" / "predicted").string()}});
+                CHECK((read["points"] == changed && read["frames"] == 4));
+                for (const auto& [key, name] : want["classes"].items()) CHECK(document.classes().name(static_cast<std::uint16_t>(std::stoul(key))) == name.get<std::string>());
+            } else {
+                REQUIRE((what == "start" || what == "write"));
+            }
+            points += changed;
+            same(editor, state, want);
+            for (std::size_t index = 4; index < document.size(); ++index) {
+                INFO("frame " << index << ", not shown");
+                CHECK(words_of(index) == state.words[index]);
+            }
+        }
+        CHECK(points > 60'000);
+        // without leave to write, the tools for it are not there at all
+        CHECK(commands.call("save", json::object())["error"]["code"] == "unknown_tool");
+        CHECK(commands.call("export", {{"folder", (folder / "out").string()}, {"formats", {"semantic"}}})["error"]["code"] == "unknown_tool");
+    }
+    fs::remove_all(folder);
 }

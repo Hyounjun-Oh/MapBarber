@@ -136,8 +136,9 @@ public:
     std::size_t accept(double score);               // all suggestions shown: labels, and boxes below the score
     std::size_t reject();
     std::size_t suggestions() const;
-    // Unlabeled points take the class of most labeled points around them, as suggestions. Returns how many.
-    std::size_t fill_gaps(double radius);
+    // Unlabeled points take the class of most labeled points around them, as suggestions. Returns how many. `within`:
+    // only these points vote and are filled (at most two million of them are taken, evenly, as of all points shown).
+    std::size_t fill_gaps(double radius, const Points* within = nullptr);
     struct Carried {
         std::size_t points = 0, frames = 0;
     };
@@ -188,6 +189,11 @@ public:
     bool redo() { return swap_step(redo_, undo_, false); }
     bool can_undo() const noexcept { return !undo_.empty(); }
     bool can_redo() const noexcept { return !redo_.empty(); }
+    static constexpr std::size_t kSmartLimit = 1'500'000;  // points near a smart pick at most (it says TooMany beyond)
+    // The number of the step undo would take back, and of the one redo would make again (0: there is none). Every
+    // step has a number of its own, for whoever must know whose step it is.
+    std::uint64_t undo_step() const noexcept { return undo_.empty() ? 0 : undo_.back().number; }
+    std::uint64_t redo_step() const noexcept { return redo_.empty() ? 0 : redo_.back().number; }
     void set_undo_limit(std::size_t bytes) noexcept { undo_limit_ = bytes; }
 
     // ---- saving
@@ -250,6 +256,7 @@ private:
         std::vector<std::variant<FrameLabels, FrameBoxes, Classes, Gone>> parts;  // in the order they were made
         memory::Booking booked;
         std::size_t bytes = 0;
+        std::uint64_t number = 0;                   // which step it is: stays with it through undo and redo
         bool empty() const noexcept { return parts.empty(); }
     };
     // Writes a label word for each of some points of a frame; returns the points changed.
@@ -261,7 +268,7 @@ private:
         std::vector<std::uint16_t> cls;
         std::vector<std::size_t> frame;
     };
-    Labelled gather(bool only_labeled) const;       // at most two million, evenly taken
+    Labelled gather(bool only_labeled, const Points* within = nullptr) const;  // at most two million, evenly taken
     void close_step();
     bool swap_step(std::deque<Record>& from, std::deque<Record>& to, bool backwards);
     void settle(Record&& record);
@@ -287,6 +294,7 @@ private:
     std::deque<Record> undo_, redo_;
     std::size_t undo_bytes_ = 0, undo_limit_ = std::size_t{256} << 20;
     std::uint64_t states_ = 0;                      // the last state number given
+    std::uint64_t steps_ = 0;                       // the last step number given
     std::uint64_t class_state_ = 0, saved_classes_ = 0;
     std::optional<std::uint32_t> top_object_;
     Changes changes_;

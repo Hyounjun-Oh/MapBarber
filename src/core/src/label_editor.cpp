@@ -27,7 +27,7 @@ namespace fs = std::filesystem;
 
 namespace {
 constexpr std::uint32_t kSuggested = 0x80000000u;
-constexpr std::size_t kSmartLimit = 1'500'000, kSelectionSteps = 64, kSample = 2'000'000;
+constexpr std::size_t kSelectionSteps = 64, kSample = 2'000'000;
 
 void add(Points& out, std::size_t frame, std::vector<std::uint32_t>&& ids) {
     if (!ids.empty()) out.push_back({frame, std::move(ids)});
@@ -444,12 +444,23 @@ Points LabelEditor::next_unlabeled(double gap) const {
     return pick(free, members);
 }
 
-LabelEditor::Labelled LabelEditor::gather(bool only_labeled) const {
+LabelEditor::Labelled LabelEditor::gather(bool only_labeled, const Points* within) const {
     Labelled out;
-    out.points = where([&](const Frame& frame, std::size_t p) {
+    const auto wanted = [&](const Frame& frame, std::size_t p) {
         const auto cls = frame.cls(p);
         return (!only_labeled || cls != labels::kUnlabeled) && visible(frame, p) && frame.local(p).allFinite();
-    });
+    };
+    if (within) {  // only these points: a part small enough to be taken whole
+        for (const auto& part : *within) {
+            const Frame& frame = const_cast<Document&>(document_).frame(part.frame);
+            std::vector<std::uint32_t> ids;
+            for (const auto p : part.ids)
+                if (!frame.gone(p) && wanted(frame, p)) ids.push_back(p);
+            add(out.points, part.frame, std::move(ids));
+        }
+    } else {
+        out.points = where(wanted);
+    }
     const std::size_t total = count(out.points);
     if (const std::size_t step = (total + kSample - 1) / kSample; step > 1) {
         algo::Indices some;
@@ -644,8 +655,8 @@ std::size_t LabelEditor::reject() {
     return assign(where([](const Frame& frame, std::size_t p) { return frame.suggested(p); }), labels::kUnlabeled, 0u, false);
 }
 
-std::size_t LabelEditor::fill_gaps(double radius) {  // labels.suggest
-    const Labelled some = gather(false);
+std::size_t LabelEditor::fill_gaps(double radius, const Points* within) {  // labels.suggest
+    const Labelled some = gather(false, within);
     algo::Indices labeled, empty;
     for (std::size_t p = 0; p < some.cls.size(); ++p) (some.cls[p] ? labeled : empty).push_back(static_cast<std::int64_t>(p));
     if (labeled.empty() || empty.empty()) return 0;
@@ -993,6 +1004,7 @@ void LabelEditor::close_step() {
     if (--depth_ || open_.empty()) return;
     for (const auto& record : redo_) undo_bytes_ -= record.bytes;
     redo_.clear();
+    open_.number = ++steps_;
     settle(std::exchange(open_, {}));
 }
 

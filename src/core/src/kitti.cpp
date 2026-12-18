@@ -51,7 +51,8 @@ std::string token_of(const std::string& name) {  // "_".join(name.split()) or "o
 Row fields_of(const labels::Box& box, const labels::ClassList& classes, const Eigen::Matrix4d& link,
               const std::optional<frames::KittiCalibration>& calib, std::optional<std::array<int, 2>> size, int decimals) {
     if (labels::untouched(box, "kitti")) return box.extra["source"]["fields"].get<Row>();
-    const json* source = box.extra.contains("source") ? &box.extra["source"] : nullptr;
+    // what a box was read from: an object; a box made through the MCP tools says only "mcp"
+    const json* source = box.extra.contains("source") && box.extra["source"].is_object() ? &box.extra["source"] : nullptr;
     const bool from_kitti = source && source->value("format", "") == "kitti" && source->contains("fields");
     const Row own = from_kitti ? (*source)["fields"].get<Row>() : Row{};
     const std::string name = classes.name(box.cls);
@@ -346,7 +347,7 @@ void write_tracklets(const fs::path& path, const std::vector<std::pair<int, labe
     for (std::size_t number = 0; number < pieces.size(); ++number) {
         const auto& piece = pieces[number];
         const labels::Box& first = piece[0].second;
-        const json* source = first.extra.contains("source") ? &first.extra["source"] : nullptr;
+        const json* source = first.extra.contains("source") && first.extra["source"].is_object() ? &first.extra["source"] : nullptr;
         const std::string name = classes.name(first.cls);
         std::string kind;
         if (source && source->value("format", "") == "kitti raw" && source->contains("class") && (*source)["class"] == first.cls)
@@ -439,6 +440,10 @@ std::optional<std::array<int, 2>> ObjectSequence::image_size(std::size_t index) 
     return png_size(folder_ / "image_2" / (names_[index] + ".png"));
 }
 
+std::optional<fs::path> ObjectSequence::image_path(std::size_t index) const { return folder_ / "image_2" / (names_[index] + ".png"); }
+
+bool ObjectSequence::has_ground_truth(std::size_t index) const { return is_file(folder_ / "label_2" / (names_[index] + ".txt")); }
+
 std::vector<labels::Box> ObjectSequence::ground_truth(std::size_t index, labels::Resolver& resolve) const {
     return boxes_from(read_rows(folder_ / "label_2" / (names_[index] + ".txt")), frames::rectified(kitti_calibration(index)), resolve);
 }
@@ -491,6 +496,10 @@ std::optional<std::array<int, 2>> TrackingSequence::image_size(std::size_t index
     return png_size(root_ / "image_02" / part_ / (names_[index] + ".png"));
 }
 
+std::optional<fs::path> TrackingSequence::image_path(std::size_t index) const { return root_ / "image_02" / part_ / (names_[index] + ".png"); }
+
+bool TrackingSequence::has_ground_truth(std::size_t) const { return is_file(root_ / "label_02" / (part_ + ".txt")); }
+
 const std::vector<Row>& TrackingSequence::frame_rows(std::size_t index) const {
     if (!rows_) {
         rows_.emplace();
@@ -523,6 +532,10 @@ RawSequence::RawSequence(const fs::path& folder) : frames::Sequence(folder) {
 std::optional<std::array<int, 2>> RawSequence::image_size(std::size_t index) const {
     return png_size(folder_ / "image_02" / "data" / (names_[index] + ".png"));
 }
+
+std::optional<fs::path> RawSequence::image_path(std::size_t index) const { return folder_ / "image_02" / "data" / (names_[index] + ".png"); }
+
+bool RawSequence::has_ground_truth(std::size_t) const { return is_file(folder_ / "tracklet_labels.xml"); }
 
 std::vector<labels::Box> RawSequence::ground_truth(std::size_t index, labels::Resolver& resolve) const {
     if (!tracklets_) tracklets_ = read_tracklets(folder_ / "tracklet_labels.xml");

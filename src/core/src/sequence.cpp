@@ -69,6 +69,8 @@ KittiCalibration Sequence::kitti_calibration(std::optional<std::size_t>) const {
 std::vector<labels::Box> Sequence::ground_truth(std::size_t, labels::Resolver&) const { return {}; }
 std::vector<std::vector<std::string>> Sequence::kept_rows(std::size_t) const { return {}; }
 std::optional<std::array<int, 2>> Sequence::image_size(std::size_t) const { return std::nullopt; }
+std::optional<fs::path> Sequence::image_path(std::size_t) const { return std::nullopt; }
+bool Sequence::has_ground_truth(std::size_t) const { return !dataset_.empty(); }
 
 bool Sequence::has_labels(std::size_t index) const {
     std::error_code ec;

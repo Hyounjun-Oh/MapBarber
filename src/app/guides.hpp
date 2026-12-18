@@ -48,6 +48,8 @@ public:
     session::Clip clip() const;
     std::pair<Eigen::Vector3d, Eigen::Vector3d> box() const;
     void set_box(const Eigen::Vector3d& low, const Eigen::Vector3d& high);  // and shows it
+    // What is shown, set from outside (a language model's `clip`): the numbers in the panel follow, and it is applied.
+    void set_clip(const session::Clip& clip);
     void draw();
 
 private:
