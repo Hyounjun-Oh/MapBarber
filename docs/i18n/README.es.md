@@ -94,13 +94,13 @@ En este repositorio: [MCP](../MCP.md) (herramientas para un modelo de lenguaje) 
 
 [MIT](../../LICENSE) © 2026 Hyounjun Oh. Las copias conservan el aviso de copyright, y los trabajos que usen MapBarber deben citarlo así:
 
-> H. Oh, *MapBarber*, v2.0.1, 2026. https://github.com/Hyounjun-Oh/MapBarber
+> H. Oh, *MapBarber*, v2.0.0, 2026. https://github.com/Hyounjun-Oh/MapBarber
 
 ```bibtex
 @software{oh2026mapbarber,
   author  = {Oh, Hyounjun},
   title   = {MapBarber},
-  version = {2.0.1},
+  version = {2.0.0},
   year    = {2026},
   url     = {https://github.com/Hyounjun-Oh/MapBarber}
 }

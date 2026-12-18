@@ -94,13 +94,13 @@ Claude Code・Claude Desktop・ChatGPT (Codex CLI)・Gemini CLI への登録方�
 
 [MIT](../../LICENSE) © 2026 Hyounjun Oh。複製物には著作権表示を残し、MapBarber を使った成果物では次のように引用してください。
 
-> H. Oh, *MapBarber*, v2.0.1, 2026. https://github.com/Hyounjun-Oh/MapBarber
+> H. Oh, *MapBarber*, v2.0.0, 2026. https://github.com/Hyounjun-Oh/MapBarber
 
 ```bibtex
 @software{oh2026mapbarber,
   author  = {Oh, Hyounjun},
   title   = {MapBarber},
-  version = {2.0.1},
+  version = {2.0.0},
   year    = {2026},
   url     = {https://github.com/Hyounjun-Oh/MapBarber}
 }

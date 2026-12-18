@@ -215,13 +215,13 @@ gemini skills install https://github.com/Hyounjun-Oh/MapBarber.git --path skills
 
 [MIT](../../LICENSE) © 2026 Hyounjun Oh. 복사본에는 저작권 표시를 남기고, MapBarber 를 쓴 결과물에는 다음과 같이 인용해야 합니다.
 
-> H. Oh, *MapBarber*, v2.0.1, 2026. https://github.com/Hyounjun-Oh/MapBarber
+> H. Oh, *MapBarber*, v2.0.0, 2026. https://github.com/Hyounjun-Oh/MapBarber
 
 ```bibtex
 @software{oh2026mapbarber,
   author  = {Oh, Hyounjun},
   title   = {MapBarber},
-  version = {2.0.1},
+  version = {2.0.0},
   year    = {2026},
   url     = {https://github.com/Hyounjun-Oh/MapBarber}
 }

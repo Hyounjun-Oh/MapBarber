@@ -228,13 +228,13 @@ Needs g++ 11 or later (C++20), CMake 3.22 (3.25 for the presets), Eigen, nlohman
 
 [MIT](LICENSE) © 2026 Hyounjun Oh. Keep the copyright notice in copies, and cite MapBarber in work that uses it:
 
-> H. Oh, *MapBarber*, v2.0.1, 2026. https://github.com/Hyounjun-Oh/MapBarber
+> H. Oh, *MapBarber*, v2.0.0, 2026. https://github.com/Hyounjun-Oh/MapBarber
 
 ```bibtex
 @software{oh2026mapbarber,
   author  = {Oh, Hyounjun},
   title   = {MapBarber},
-  version = {2.0.1},
+  version = {2.0.0},
   year    = {2026},
   url     = {https://github.com/Hyounjun-Oh/MapBarber}
 }
