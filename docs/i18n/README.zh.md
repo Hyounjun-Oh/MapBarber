@@ -61,7 +61,9 @@ cd MapBarber
 - **相同的标签**：相同的步骤得到与版本 1 相同的标签、框和文件；测试逐个文件比较
 - **任何 Linux 电脑上一个脚本**：`./mapbarber.sh` 负责安装、构建和启动
 
-![在 16 帧中标注的街道：在一帧中建立的框被跟踪到其他帧](../media/label.png)
+![通过 MCP 自动标注：Claude 会话用 298 次工具调用标注一帧 KITTI 扫描，逐步回放，最后从各个方向查看结果](../media/mcp_labeling.gif)
+
+<sub>真实 Claude 会话的逐次回放，结果与保存的标签逐点一致。LiDAR 扫描和照片：<a href="https://www.cvlibs.net/datasets/kitti/raw_data.php">KITTI raw dataset</a>，drive 2011_09_26_0057（Geiger et al.，CC BY-NC-SA 3.0）。</sub>
 
 ## 与语言模型一起使用 (MCP)
 

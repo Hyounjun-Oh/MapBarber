@@ -61,7 +61,9 @@ OpenGL 3.3 のグラフィックドライバがある Linux PC ならこれだ�
 - **同じラベル**: 同じ手順ならバージョン 1 と同じラベル・ボックス・ファイルになります。テストがファイル単位で比較します
 - **どの Linux PC でもスクリプトひとつ**: `./mapbarber.sh` がインストール・ビルド・起動まで行います
 
-![16 フレームにわたってラベル付けした通り: 1 フレームで作ったボックスをほかのフレームへ追跡](../media/label.png)
+![MCP による自動ラベル付け: Claude のセッションが 298 回のツール呼び出しで KITTI のスキャンをラベル付けする様子と、その結果をあらゆる方向から](../media/mcp_labeling.gif)
+
+<sub>実際の Claude セッションを呼び出しごとに再生したもので、結果は保存されたラベルと 1 点まで一致します。LiDAR スキャンと写真: <a href="https://www.cvlibs.net/datasets/kitti/raw_data.php">KITTI raw dataset</a>、drive 2011_09_26_0057 (Geiger et al., CC BY-NC-SA 3.0)。</sub>
 
 ## 言語モデルと使う (MCP)
 

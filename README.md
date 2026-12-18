@@ -61,7 +61,9 @@ That is all, on any Linux PC with a graphics driver for OpenGL 3.3. The first ru
 - **The same labels**: the same steps give the same labels, boxes and files as version 1; the tests compare file by file
 - **One script on any Linux PC**: `./mapbarber.sh` installs, builds and starts
 
-![A street labeled in 16 frames: boxes made in one frame, followed through the others](docs/media/label.png)
+![Auto-labeling through MCP: a Claude session labels a KITTI scan in 298 tool calls, replayed step by step, then the result from every side](docs/media/mcp_labeling.gif)
+
+<sub>A real Claude session, replayed call by call; the result equals the saved labels point for point. LiDAR scan and photo: <a href="https://www.cvlibs.net/datasets/kitti/raw_data.php">KITTI raw dataset</a>, drive 2011_09_26_0057 (Geiger et al., CC BY-NC-SA 3.0).</sub>
 
 ## Auto-labeling with a language model (MCP)
 

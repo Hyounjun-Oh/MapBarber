@@ -61,7 +61,9 @@ OpenGL 3.3 그래픽 드라이버가 있는 리눅스 PC 라면 이것으로 끝
 - **같은 라벨**: 같은 순서로 작업하면 버전 1 과 같은 라벨·박스·파일이 나옵니다. 테스트가 파일 단위로 비교합니다
 - **어느 리눅스 PC 에서나 스크립트 하나**: `./mapbarber.sh` 가 설치·빌드·실행까지
 
-![16 프레임에 걸쳐 라벨링한 거리: 한 프레임에서 만든 박스를 나머지 프레임으로 추적](../media/label.png)
+![MCP 오토 라벨링: Claude 세션이 도구 호출 298 번으로 KITTI 스캔을 라벨링하는 과정과 그 결과를 여러 방향에서 본 장면](../media/mcp_labeling.gif)
+
+<sub>실제 Claude 세션을 호출 단위로 다시 재생했으며, 결과는 저장된 라벨과 점 하나까지 같습니다. LiDAR 스캔과 사진: <a href="https://www.cvlibs.net/datasets/kitti/raw_data.php">KITTI raw dataset</a>, drive 2011_09_26_0057 (Geiger et al., CC BY-NC-SA 3.0).</sub>
 
 ## 언어 모델 오토 라벨링 (MCP)
 

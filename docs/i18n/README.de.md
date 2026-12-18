@@ -61,7 +61,9 @@ Mehr braucht es nicht, auf jedem Linux-PC mit einem Grafiktreiber für OpenGL 3.
 - **Dieselben Labels**: dieselben Schritte ergeben dieselben Labels, Quader und Dateien wie in Version 1; die Tests vergleichen Datei für Datei
 - **Ein Skript auf jedem Linux-PC**: `./mapbarber.sh` installiert, baut und startet
 
-![Eine Straße, in 16 Frames beschriftet: Quader aus einem Frame, durch die anderen verfolgt](../media/label.png)
+![Automatisches Beschriften über MCP: eine Claude-Sitzung beschriftet einen KITTI-Scan in 298 Werkzeugaufrufen, Schritt für Schritt abgespielt, dann das Ergebnis von allen Seiten](../media/mcp_labeling.gif)
+
+<sub>Eine echte Claude-Sitzung, Aufruf für Aufruf abgespielt; das Ergebnis gleicht den gespeicherten Labels Punkt für Punkt. LiDAR-Scan und Foto: <a href="https://www.cvlibs.net/datasets/kitti/raw_data.php">KITTI raw dataset</a>, Fahrt 2011_09_26_0057 (Geiger et al., CC BY-NC-SA 3.0).</sub>
 
 ## Mit einem Sprachmodell (MCP)
 

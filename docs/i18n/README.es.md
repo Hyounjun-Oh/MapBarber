@@ -61,7 +61,9 @@ Eso es todo, en cualquier PC con Linux y un controlador gráfico para OpenGL 3.3
 - **Las mismas etiquetas**: los mismos pasos dan las mismas etiquetas, cajas y archivos que la versión 1; las pruebas comparan archivo por archivo
 - **Un script en cualquier PC con Linux**: `./mapbarber.sh` instala, compila y arranca
 
-![Una calle etiquetada en 16 fotogramas: cajas hechas en un fotograma, seguidas por los demás](../media/label.png)
+![Etiquetado automático con MCP: una sesión de Claude etiqueta un escaneo de KITTI en 298 llamadas a herramientas, reproducidas paso a paso, y luego el resultado desde todos los lados](../media/mcp_labeling.gif)
+
+<sub>Una sesión real de Claude, reproducida llamada a llamada; el resultado coincide punto por punto con las etiquetas guardadas. Escaneo LiDAR y foto: <a href="https://www.cvlibs.net/datasets/kitti/raw_data.php">KITTI raw dataset</a>, recorrido 2011_09_26_0057 (Geiger et al., CC BY-NC-SA 3.0).</sub>
 
 ## Con un modelo de lenguaje (MCP)
 
