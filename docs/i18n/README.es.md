@@ -88,13 +88,20 @@ La guía completa está en la **[wiki](https://github.com/Hyounjun-Oh/MapBarber/
 
 En este repositorio: [MCP](../MCP.md) (herramientas para un modelo de lenguaje) · [diseño](../DESIGN.md) (estructura, memoria y cómo se mantienen los mismos resultados que en la versión 1).
 
-## Licencia y atribución
+## Licencia y cita
 
-MapBarber es de código abierto bajo la [licencia MIT](../../LICENSE). Copyright © 2026 Hyounjun Oh — los derechos de autor siguen siendo del autor; la licencia permite a cualquiera usarlo, modificarlo y redistribuirlo, también comercialmente, según sus condiciones.
+[MIT](../../LICENSE) © 2026 Hyounjun Oh. Las copias conservan el aviso de copyright, y los trabajos que usen MapBarber deben citarlo así:
 
-**Al usar MapBarber, cite la fuente.**
+> H. Oh, *MapBarber*, v2.0.0, 2026. https://github.com/Hyounjun-Oh/MapBarber
 
-- Las copias de MapBarber o de partes sustanciales de su código deben conservar el aviso de copyright y el texto de la licencia MIT (una condición de la licencia). Cada archivo fuente lleva el aviso en sus primeras líneas.
-- El software, los conjuntos de datos, los artículos, los vídeos y otras obras hechas con MapBarber o derivadas de él deben nombrarlo: *MapBarber by Hyounjun Oh — https://github.com/Hyounjun-Oh/MapBarber*. En artículos, cítelo como en [CITATION.cff](../../CITATION.cff) («Cite this repository» en GitHub).
+```bibtex
+@software{oh2026mapbarber,
+  author  = {Oh, Hyounjun},
+  title   = {MapBarber},
+  version = {2.0.0},
+  year    = {2026},
+  url     = {https://github.com/Hyounjun-Oh/MapBarber}
+}
+```
 
-Las dependencias mantienen sus propias licencias (Qt 6 LGPL-3.0, Eigen MPL-2.0, nlohmann/json MIT; nanoflann en `third_party` bajo BSD; las fuentes de `share/fonts` bajo la SIL Open Font License). Las imágenes con datos de KITTI (`docs/media/home.webp`, `home_ko.webp`, `view.png`) están bajo CC BY-NC-SA 3.0, no bajo la licencia MIT. Todas las obras de terceros y sus licencias: [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).
+Las obras de terceros mantienen sus propias licencias; las imágenes con datos de KITTI están bajo CC BY-NC-SA 3.0: [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).

@@ -1,7 +1,7 @@
 cff-version: 1.2.0
-message: "If you use MapBarber or any part of it, credit it as below."
+message: "If you use MapBarber, cite it as below."
 title: "MapBarber"
-abstract: "A barbershop for robot maps: cleaning and editing OctoMap voxel maps, point clouds and 2D occupancy grids, and labeling point clouds and LiDAR scan sequences by hand or with a language model through MCP."
+abstract: "Editing and labeling of LiDAR point clouds, voxel maps and 2D grids, with auto-labeling through MCP."
 authors:
   - family-names: "Oh"
     given-names: "Hyounjun"

@@ -88,13 +88,20 @@ Claude Code・Claude Desktop・ChatGPT (Codex CLI)・Gemini CLI への登録方�
 
 このリポジトリ内: [MCP](../MCP.md) (言語モデル用ツール) · [設計](../DESIGN.md) (構成・メモリ・バージョン 1 と同じ結果を保つ方法)。
 
-## ライセンスと出典の表示
+## ライセンスと引用
 
-MapBarber は [MIT ライセンス](../../LICENSE) のオープンソースです。Copyright © 2026 Hyounjun Oh — 著作権は著作者にあり、ライセンスはその条件のもとで、商用を含め誰でも使用・改変・再配布できるよう許諾します。
+[MIT](../../LICENSE) © 2026 Hyounjun Oh。複製物には著作権表示を残し、MapBarber を使った成果物では次のように引用してください。
 
-**MapBarber を使うときは出典を表示してください。**
+> H. Oh, *MapBarber*, v2.0.0, 2026. https://github.com/Hyounjun-Oh/MapBarber
 
-- MapBarber またはそのコードの相当部分を複製・配布するときは、著作権表示と MIT ライセンス全文を含めなければなりません (ライセンスの条件)。すべてのソースファイルの先頭に著作権表示があります。
-- MapBarber で作った、または MapBarber から派生したソフトウェア・データセット・論文・動画などには出典を明記しなければなりません: *MapBarber by Hyounjun Oh — https://github.com/Hyounjun-Oh/MapBarber*。論文では [CITATION.cff](../../CITATION.cff) (GitHub の “Cite this repository”) のとおりに引用してください。
+```bibtex
+@software{oh2026mapbarber,
+  author  = {Oh, Hyounjun},
+  title   = {MapBarber},
+  version = {2.0.0},
+  year    = {2026},
+  url     = {https://github.com/Hyounjun-Oh/MapBarber}
+}
+```
 
-依存ライブラリはそれぞれのライセンスに従います (Qt 6 LGPL-3.0、Eigen MPL-2.0、nlohmann/json MIT、`third_party` の nanoflann は BSD、`share/fonts` のフォントは SIL Open Font License)。KITTI のデータを含む画像 (`docs/media/home.webp`、`home_ko.webp`、`view.png`) は MIT ではなく CC BY-NC-SA 3.0 に従います。すべてのサードパーティ作品とライセンス: [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)。
+サードパーティ作品はそれぞれのライセンスに従い、KITTI のデータを含む画像は CC BY-NC-SA 3.0 です: [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)。

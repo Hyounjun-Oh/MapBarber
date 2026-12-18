@@ -192,13 +192,20 @@ gemini mcp add -s user mapbarber-window /path/to/MapBarber/build/app/mapbarber-m
 
 이 저장소 안: [MCP](../MCP.md) (언어 모델용 도구) · [설계](../DESIGN.md) (구조, 메모리, 버전 1 과 같은 결과를 지키는 방법).
 
-## 라이선스와 출처 표기
+## 라이선스와 인용
 
-MapBarber 는 [MIT 라이선스](../../LICENSE)의 오픈소스입니다. Copyright © 2026 Hyounjun Oh — 저작권은 저작자에게 있으며, 라이선스는 그 조건 아래에서 누구나 상업적 용도를 포함해 사용·수정·재배포할 수 있게 허락합니다.
+[MIT](../../LICENSE) © 2026 Hyounjun Oh. 복사본에는 저작권 표시를 남기고, MapBarber 를 쓴 결과물에는 다음과 같이 인용해야 합니다.
 
-**MapBarber 를 쓸 때는 출처를 표기해야 합니다.**
+> H. Oh, *MapBarber*, v2.0.0, 2026. https://github.com/Hyounjun-Oh/MapBarber
 
-- MapBarber 나 그 코드의 상당 부분을 복제·배포할 때는 저작권 표시와 MIT 라이선스 전문을 함께 두어야 합니다(라이선스의 조건). 모든 소스 파일 첫 줄에 저작권 표시가 있습니다.
-- MapBarber 로 만들었거나 MapBarber 에서 파생한 소프트웨어·데이터셋·논문·영상 등에는 반드시 출처를 밝혀야 합니다: *MapBarber by Hyounjun Oh — https://github.com/Hyounjun-Oh/MapBarber*. 논문에서는 [CITATION.cff](../../CITATION.cff)(GitHub 의 "Cite this repository")대로 인용합니다.
+```bibtex
+@software{oh2026mapbarber,
+  author  = {Oh, Hyounjun},
+  title   = {MapBarber},
+  version = {2.0.0},
+  year    = {2026},
+  url     = {https://github.com/Hyounjun-Oh/MapBarber}
+}
+```
 
-의존 라이브러리는 각자의 라이선스를 따릅니다(Qt 6 LGPL-3.0, Eigen MPL-2.0, nlohmann/json MIT, `third_party` 의 nanoflann BSD, `share/fonts` 의 글꼴 SIL Open Font License). KITTI 데이터가 담긴 그림(`docs/media/home.webp`, `home_ko.webp`, `view.png`)은 MIT 가 아니라 CC BY-NC-SA 3.0 을 따릅니다. 모든 서드파티 저작물과 라이선스: [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).
+서드파티 저작물은 각자의 라이선스를 따르며, KITTI 데이터가 담긴 그림은 CC BY-NC-SA 3.0 입니다: [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).

@@ -88,13 +88,20 @@ claude mcp add mapbarber -- "$PWD/build/app/mapbarber-mcp" --root /data/lidar --
 
 本仓库内：[MCP](../MCP.md)（面向语言模型的工具） · [设计](../DESIGN.md)（结构、内存，以及如何保持与版本 1 相同的结果）。
 
-## 许可证与署名
+## 许可证与引用
 
-MapBarber 以 [MIT 许可证](../../LICENSE) 开源。Copyright © 2026 Hyounjun Oh — 著作权归作者所有；许可证允许任何人在其条件下使用、修改和再分发，包括商业用途。
+[MIT](../../LICENSE) © 2026 Hyounjun Oh。副本须保留版权声明，使用 MapBarber 的成果须按如下方式引用：
 
-**使用 MapBarber 时请注明出处。**
+> H. Oh, *MapBarber*, v2.0.0, 2026. https://github.com/Hyounjun-Oh/MapBarber
 
-- 复制或分发 MapBarber 或其代码的实质部分时，必须保留版权声明和 MIT 许可证全文（许可证的条件）。每个源文件开头都有版权声明。
-- 使用 MapBarber 制作或由其派生的软件、数据集、论文、视频等，须注明出处：*MapBarber by Hyounjun Oh — https://github.com/Hyounjun-Oh/MapBarber*。论文请按 [CITATION.cff](../../CITATION.cff)（GitHub 上的 “Cite this repository”）引用。
+```bibtex
+@software{oh2026mapbarber,
+  author  = {Oh, Hyounjun},
+  title   = {MapBarber},
+  version = {2.0.0},
+  year    = {2026},
+  url     = {https://github.com/Hyounjun-Oh/MapBarber}
+}
+```
 
-依赖库遵循各自的许可证（Qt 6 LGPL-3.0，Eigen MPL-2.0，nlohmann/json MIT，`third_party` 中的 nanoflann 为 BSD，`share/fonts` 中的字体为 SIL Open Font License）。含有 KITTI 数据的图片（`docs/media/home.webp`、`home_ko.webp`、`view.png`）遵循 CC BY-NC-SA 3.0，而非 MIT 许可证。全部第三方作品及其许可证：[THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)。
+第三方作品遵循各自的许可证，含 KITTI 数据的图片为 CC BY-NC-SA 3.0：[THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)。

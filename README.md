@@ -205,13 +205,20 @@ cmake --preset release && cmake --build --preset release            # measuremen
 
 Needs g++ 11 or later (C++20), CMake 3.22 (3.25 for the presets), Eigen, nlohmann-json, zlib, LZ4 and zstd; Qt 6.2 and OpenGL 3.3 for the window; Catch2 3 and liboctomap for the tests. LASzip is optional: without it LAZ files are refused with a reason. The tests compare with what version 1 computes (`tools/make_goldens.py`).
 
-## License and attribution
+## License and citation
 
-MapBarber is open source under the [MIT License](LICENSE). Copyright © 2026 Hyounjun Oh — the copyright stays with the author; the license gives everyone the right to use, modify and redistribute it, also commercially, on its conditions.
+[MIT](LICENSE) © 2026 Hyounjun Oh. Keep the copyright notice in copies, and cite MapBarber in work that uses it:
 
-**When you use MapBarber, credit the source.**
+> H. Oh, *MapBarber*, v2.0.0, 2026. https://github.com/Hyounjun-Oh/MapBarber
 
-- Copies of MapBarber or of substantial parts of its code must keep the copyright notice and the MIT license text (a condition of the license). Every source file carries the notice in its first lines.
-- Software, datasets, papers, videos and other work made with MapBarber or derived from it must name it: *MapBarber by Hyounjun Oh — https://github.com/Hyounjun-Oh/MapBarber*. For papers, cite it as in [CITATION.cff](CITATION.cff) (“Cite this repository” on GitHub).
+```bibtex
+@software{oh2026mapbarber,
+  author  = {Oh, Hyounjun},
+  title   = {MapBarber},
+  version = {2.0.0},
+  year    = {2026},
+  url     = {https://github.com/Hyounjun-Oh/MapBarber}
+}
+```
 
-Dependencies keep their own licenses (Qt 6 LGPL-3.0, Eigen MPL-2.0, nlohmann/json MIT; nanoflann in `third_party` under the BSD license in its header; the fonts in `share/fonts` under the SIL Open Font License). The pictures that show KITTI data (`docs/media/home.webp`, `home_ko.webp`, `view.png`) are under CC BY-NC-SA 3.0, not under the MIT License. All third-party works and their licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Third-party works keep their own licenses — the pictures with KITTI data are CC BY-NC-SA 3.0: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
