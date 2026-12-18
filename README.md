@@ -150,13 +150,42 @@ or in `~/.gemini/settings.json`:
 
 ChatGPT on the web and other clients that reach MCP servers only over the internet cannot be used: MapBarber opens no network port, by design. Labeling by sight needs a client that passes the images of tools to the model (Claude and Gemini CLI do); without pictures the model still has counts, extents and lists. After rebuilding MapBarber, restart the window and the client so that both run the new program.
 
+### Step by step
+
+1. **Build once:** `./mapbarber.sh` (it installs what is missing and builds `build/app/mapbarber-mcp` with the window).
+2. **Register the server** with your assistant, as above. This is done once.
+3. **Start the window with MCP on** and open a scan in it, for example
+   `./mapbarber.sh --mcp-full --mcp-root /data/lidar /data/lidar/drive_0005`. The status bar says *MCP on*.
+4. **Start the assistant.** When it connects, the status bar says *MCP connected*. To check from the assistant's side:
+   `/mcp` in Claude Code and Gemini CLI, `codex mcp list` for Codex.
+5. **Ask** (see below). Each tool the model runs is named in the status bar; every change is drawn at once and is one
+   Ctrl+Z away.
+6. **Save.** When the model calls `save` or `export`, the first call only lists the files and gives a confirmation word;
+   it asks you, and writes only when you agree.
+
+With photos taken with the scan (colour pictures with camera poses, or camera 2 of a KITTI document), tell the model
+where they are: with `--mcp-pictures` (part of `--mcp-full`) it uses them to tell objects apart — see
+[Opening photos](docs/MCP.md#opening-photos). With several MapBarber windows open, register `mapbarber-mcp --window PID`
+with the process number of the window to work in.
+
 ### A session
 
 Open a scan in the window, then ask, for example:
 
-> *Label every point of the frames in front with the SemanticKITTI classes, make a 3D box for each car, pedestrian and cyclist, check your work with find_problems, and take a snapshot called run1.*
+> *Label every point of the frames in front with the SemanticKITTI classes, make a 3D box for each car, pedestrian and cyclist, check your work with find_problems, and tell me what saving would write.*
 
-The server tells the model how to work well: split the cloud into segments that stop at object borders, choose by pictures, lassos and photos, snap the choice to segments, paint each object as its own object, fill the gaps inside segments, and repeat until `find_problems` reports nothing. You see every step in the window and can take any of them back with Ctrl+Z.
+The server tells the model how to work well: split the cloud into segments that stop at object borders, choose by pictures, lassos and photos, snap the choice to segments, paint each object as its own object, fill the gaps inside segments, and repeat until `find_problems` reports nothing. You see every step in the window and can take any of them back with Ctrl+Z. For measuring speed and accuracy without your hand, run the server on its own with `--allow-edits --allow-writes --eval-dir DIR`: every call is recorded and `snapshot` writes the labels into `DIR`.
+
+### When something does not work
+
+| The model says | What to do |
+|---|---|
+| `no_window` | Start the window with an `--mcp` option (step 3); a window started without one has MCP off. |
+| `no_document` | Open a scan in the window, or let the model open one (`--mcp-control` or `--mcp-full` with `--mcp-root`). |
+| `not_allowed` | The path lies outside the allowed folders: start the window with `--mcp-root` above it, or the server with `--root`. |
+| `busy` | You are painting or a dialog is open in the window; finish it and ask again. |
+| a tool or argument it does not know | The client still holds the tool list of an older build: restart the window and the client (in Claude Code, `/mcp` → reconnect). `info` with `describe` gives the current description of a tool. |
+| a timeout | Large clouds: raise the client's tool timeout (Codex `tool_timeout_sec`, Gemini `timeout`). |
 
 No network port is opened, files are opened below the folders you name only, nothing is written without a dry run and a confirmation, and no tool deletes files or runs code. Keep `save` and `export` out of your client's auto-approve list. Every tool, option and safety rule: [docs/MCP.md](docs/MCP.md).
 

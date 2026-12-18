@@ -78,7 +78,7 @@ claude mcp add mapbarber-window -- "$PWD/build/app/mapbarber-mcp" --window
 claude mcp add mapbarber -- "$PWD/build/app/mapbarber-mcp" --root /data/lidar --allow-edits --allow-pictures
 ```
 
-Claude Code・Claude Desktop・ChatGPT (Codex CLI)・Gemini CLI への登録方法は [英語版 README](../../README.md#connect-your-assistant) にあります。どのクライアントでも登録するサーバーは同じ `build/app/mapbarber-mcp --window` (ウィンドウなしなら `--root <フォルダ> --allow-edits --allow-pictures`) です。
+Claude Code・Claude Desktop・ChatGPT (Codex CLI)・Gemini CLI への登録方法は [英語版 README](../../README.md#connect-your-assistant) にあります。手順とトラブル対処は [Step by step](../../README.md#step-by-step)・[When something does not work](../../README.md#when-something-does-not-work) (英語) にあります。どのクライアントでも登録するサーバーは同じ `build/app/mapbarber-mcp --window` (ウィンドウなしなら `--root <フォルダ> --allow-edits --allow-pictures`) です。
 
 ネットワークポートは開かず、指定したフォルダ以下のファイルだけを開き、下見と確認なしには何も書き込まず、ファイルを削除したりコードを実行したりするツールはありません。すべてのオプション・ツール・安全規則: [docs/MCP.md](../MCP.md) (韓国語)。
 

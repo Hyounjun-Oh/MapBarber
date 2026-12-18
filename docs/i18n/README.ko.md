@@ -150,13 +150,39 @@ gemini mcp add -s user mapbarber-window /path/to/MapBarber/build/app/mapbarber-m
 
 웹의 ChatGPT 처럼 인터넷 너머의 MCP 서버에만 붙는 클라이언트는 쓸 수 없습니다. MapBarber 는 일부러 네트워크 포트를 열지 않습니다. 눈으로 보고 라벨링하려면 도구가 돌려주는 그림을 모델에게 넘기는 클라이언트가 필요합니다(Claude, Gemini CLI 는 넘깁니다). 그림이 없어도 점 수·범위·목록은 씁니다. MapBarber 를 새로 빌드한 뒤에는 창과 클라이언트를 다시 시작해야 새 프로그램이 돕니다.
 
+### 순서대로
+
+1. **한 번 빌드:** `./mapbarber.sh` (없는 것을 설치하고 창과 함께 `build/app/mapbarber-mcp` 를 만듭니다).
+2. **서버 등록:** 위처럼 도우미에 한 번만 등록합니다.
+3. **MCP 를 켜고 창 실행:** 스캔을 함께 엽니다. 예:
+   `./mapbarber.sh --mcp-full --mcp-root /data/lidar /data/lidar/drive_0005`. 상태 표시줄에 *MCP on* 이 뜹니다.
+4. **도우미 실행:** 연결되면 상태 표시줄이 *MCP connected* 가 됩니다. 도우미 쪽에서 확인하려면 Claude Code·Gemini CLI 는
+   `/mcp`, Codex 는 `codex mcp list`.
+5. **부탁하기**(아래 예). 모델이 돌린 도구 이름이 상태 표시줄에 뜨고, 모든 변경이 바로 그려지며 Ctrl+Z 한 번으로 되돌아갑니다.
+6. **저장:** 모델이 `save`·`export` 를 부르면 첫 호출은 쓸 파일과 확인 낱말만 줍니다. 모델이 묻고, 동의해야 씁니다.
+
+스캔 때 찍은 사진(카메라 자세가 있는 컬러 사진, 또는 KITTI 문서의 카메라 2)이 있으면 위치를 알려 주세요. `--mcp-pictures`
+(`--mcp-full` 에 포함)가 켜져 있으면 물체를 구분하는 데 씁니다 — [사진 열기](../MCP.md#opening-photos). MapBarber 창이 여러 개면
+일할 창의 프로세스 번호를 붙여 `mapbarber-mcp --window PID` 로 등록합니다.
+
 ### 이렇게 맡깁니다
 
 창에서 스캔을 열고, 예를 들어 이렇게 부탁합니다(명령은 영어로).
 
-> *Label every point of the frames in front with the SemanticKITTI classes, make a 3D box for each car, pedestrian and cyclist, check your work with find_problems, and take a snapshot called run1.*
+> *Label every point of the frames in front with the SemanticKITTI classes, make a 3D box for each car, pedestrian and cyclist, check your work with find_problems, and tell me what saving would write.*
 
-서버가 모델에게 잘 칠하는 법을 알려 줍니다: 클라우드를 물체 경계에서 끊기는 세그먼트로 나누고, 그림·올가미·사진으로 고르되 세그먼트 단위로 맞추고, 물체마다 따로 칠하고, 세그먼트 안에서만 빈 곳을 채우고, `find_problems` 가 아무것도 찾지 못할 때까지 되풀이합니다. 모든 단계가 창에 보이고 Ctrl+Z 로 되돌릴 수 있습니다.
+서버가 모델에게 잘 칠하는 법을 알려 줍니다: 클라우드를 물체 경계에서 끊기는 세그먼트로 나누고, 그림·올가미·사진으로 고르되 세그먼트 단위로 맞추고, 물체마다 따로 칠하고, 세그먼트 안에서만 빈 곳을 채우고, `find_problems` 가 아무것도 찾지 못할 때까지 되풀이합니다. 모든 단계가 창에 보이고 Ctrl+Z 로 되돌릴 수 있습니다. 사람 손 없이 속도·정확도를 재려면 서버를 창 없이 `--allow-edits --allow-writes --eval-dir DIR` 로 띄웁니다: 모든 호출이 기록되고 `snapshot` 이 라벨을 `DIR` 에 씁니다.
+
+### 잘 안 될 때
+
+| 모델이 받은 답 | 할 일 |
+|---|---|
+| `no_window` | 창을 `--mcp` 옵션으로 띄웁니다(3단계). 옵션 없이 띄운 창은 MCP 가 꺼져 있습니다. |
+| `no_document` | 창에서 스캔을 열거나, 모델이 열 수 있게 합니다(`--mcp-control` 또는 `--mcp-full` 과 `--mcp-root`). |
+| `not_allowed` | 허용 폴더 밖의 경로입니다. 창은 `--mcp-root`, 창 없는 서버는 `--root` 로 그 위 폴더를 줍니다. |
+| `busy` | 창에서 붓질 중이거나 대화 상자가 떠 있습니다. 끝내고 다시 부탁합니다. |
+| 모르는 도구·인자 | 클라이언트가 예전 빌드의 도구 목록을 들고 있습니다. 창과 클라이언트를 다시 시작합니다(Claude Code 는 `/mcp` → 다시 연결). `info` 의 `describe` 로 지금 설명을 봅니다. |
+| 시간 초과 | 큰 클라우드: 클라이언트의 도구 시간 제한을 늘립니다(Codex `tool_timeout_sec`, Gemini `timeout`). |
 
 네트워크 포트를 열지 않고, 지정한 폴더 아래의 파일만 열며, 미리보기와 확인 없이는 아무것도 쓰지 않고, 파일을 지우거나 코드를 실행하는 도구가 없습니다. `save`·`export` 는 클라이언트의 자동 허용 목록에 넣지 마세요. 모든 도구·옵션·안전 규칙: [docs/MCP.md](../MCP.md).
 

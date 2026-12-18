@@ -78,7 +78,7 @@ claude mcp add mapbarber-window -- "$PWD/build/app/mapbarber-mcp" --window
 claude mcp add mapbarber -- "$PWD/build/app/mapbarber-mcp" --root /data/lidar --allow-edits --allow-pictures
 ```
 
-在 Claude Code、Claude Desktop、ChatGPT (Codex CLI)、Gemini CLI 中的注册方法见 [英文 README](../../README.md#connect-your-assistant)。无论哪个客户端，要注册的服务器都是 `build/app/mapbarber-mcp --window`（不开窗口时为 `--root <文件夹> --allow-edits --allow-pictures`）。
+在 Claude Code、Claude Desktop、ChatGPT (Codex CLI)、Gemini CLI 中的注册方法见 [英文 README](../../README.md#connect-your-assistant)。分步说明和故障排除见 [Step by step](../../README.md#step-by-step) 和 [When something does not work](../../README.md#when-something-does-not-work)（英文）。无论哪个客户端，要注册的服务器都是 `build/app/mapbarber-mcp --window`（不开窗口时为 `--root <文件夹> --allow-edits --allow-pictures`）。
 
 不开放任何网络端口，只打开您指定的文件夹下的文件，没有预览和确认就不写入任何内容，也没有删除文件或运行代码的工具。全部选项、工具和安全规则：[docs/MCP.md](../MCP.md)（韩文）。
 

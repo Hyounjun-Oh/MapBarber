@@ -78,7 +78,7 @@ claude mcp add mapbarber-window -- "$PWD/build/app/mapbarber-mcp" --window
 claude mcp add mapbarber -- "$PWD/build/app/mapbarber-mcp" --root /data/lidar --allow-edits --allow-pictures
 ```
 
-Cómo registrar el servidor en Claude Code, Claude Desktop, ChatGPT (Codex CLI) y Gemini CLI está en el [README en inglés](../../README.md#connect-your-assistant). El servidor es el mismo en todos los clientes: `build/app/mapbarber-mcp --window` (sin ventana, `--root <carpeta> --allow-edits --allow-pictures`).
+Cómo registrar el servidor en Claude Code, Claude Desktop, ChatGPT (Codex CLI) y Gemini CLI está en el [README en inglés](../../README.md#connect-your-assistant). Paso a paso y solución de problemas: [Step by step](../../README.md#step-by-step), [When something does not work](../../README.md#when-something-does-not-work) (en inglés). El servidor es el mismo en todos los clientes: `build/app/mapbarber-mcp --window` (sin ventana, `--root <carpeta> --allow-edits --allow-pictures`).
 
 No se abre ningún puerto de red, solo se abren archivos bajo las carpetas indicadas, no se escribe nada sin una prueba y una confirmación, y ninguna herramienta borra archivos ni ejecuta código. Todas las opciones, las herramientas y las reglas de seguridad: [docs/MCP.md](../MCP.md) (en coreano).
 

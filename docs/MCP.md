@@ -45,6 +45,19 @@ MCP servers only over the internet (such as ChatGPT on the web) cannot be used: 
 `picture` and `photos` return images, so they are of use only with clients that pass images to the model (Claude and
 Gemini CLI do).
 
+### Step by step (in the window)
+
+1. Build once: `./mapbarber.sh`.
+2. Register the server with the client (above). Once is enough.
+3. Start the window with an option and open a scan: `./mapbarber.sh --mcp-full --mcp-root /data/lidar /data/lidar/drive`.
+   The status bar says *MCP on*.
+4. Start the client. The status bar says *MCP connected* (from the client: `/mcp` in Claude Code and Gemini CLI,
+   `codex mcp list` for Codex).
+5. Ask. The status bar names each tool run; every change is drawn at once and is one step of Ctrl+Z.
+6. `save` and `export` first list the files and give a confirmation word; the model asks before writing.
+
+With several windows open, give the server the window's process number: `mapbarber-mcp --window PID`.
+
 Options widen what the model may do. Without any, it may look and suggest.
 
 | Without a window | In the window | Meaning |
@@ -141,6 +154,17 @@ cut well only when reduced to surface points or coloured from photos (not yet av
 - The ruler, choosing a pose file, box CSV export, saving labels only
 - "Not here" points for smart pick (it would change the algorithm; growing only inside a box and stopping at labels
   serve instead)
+
+## Troubleshooting
+
+| Answer | Cause and remedy |
+|---|---|
+| `no_window` | No window with MCP on: start it with an `--mcp` option. |
+| `no_document` | Nothing open in the window: open a scan, or allow the model to (`--mcp-control` / `--mcp-full` with `--mcp-root`). |
+| `not_allowed` | The path lies outside the allowed folders (`--mcp-root` for the window, `--root` for the server). |
+| `busy` | The user is painting or a dialog is open in the window. |
+| Unknown tool or argument | The client holds the tool list of an older build: restart the window and the client (Claude Code: `/mcp` → reconnect); `info` with `describe` gives the current description. |
+| Timeout | Raise the client's tool timeout (Codex `tool_timeout_sec`, Gemini `timeout`). |
 
 ## Safety rules
 
