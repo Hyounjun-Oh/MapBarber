@@ -40,7 +40,7 @@
 
 此外：打开带标签和框的**基准数据集**（KITTI object、tracking 与 raw，SemanticKITTI，nuScenes，Argoverse 2）、**基准格式导出**（SemanticKITTI、KITTI object、tracking 与 tracklets、nuScenes、OpenPCDet）、三种地图之间的无损**转换**、未保存工作的恢复副本，以及用于批处理的**命令行**。
 
-详细用法、全部快捷键和文件说明见 **[Wiki](https://github.com/Hyounjun-Oh/MapBarber/wiki)**（为版本 1 编写；工具、按键和文字在这里相同）。
+详细用法、全部快捷键和文件说明见 **[Wiki](https://github.com/Hyounjun-Oh/MapBarber/wiki)**。
 
 ## 快速开始
 
@@ -86,7 +86,7 @@ claude mcp add mapbarber -- "$PWD/build/app/mapbarber-mcp" --root /data/lidar --
 
 ## 文档
 
-完整指南见 **[Wiki](https://github.com/Hyounjun-Oh/MapBarber/wiki)**（英文、韩文）： [入门](https://github.com/Hyounjun-Oh/MapBarber/wiki/Getting-Started) · [点云标注](https://github.com/Hyounjun-Oh/MapBarber/wiki/Labeling) · [智能选取](https://github.com/Hyounjun-Oh/MapBarber/wiki/Smart-Pick) · [3D 物体标注](https://github.com/Hyounjun-Oh/MapBarber/wiki/3D-Boxes) · [自动 3D 包围盒标注](https://github.com/Hyounjun-Oh/MapBarber/wiki/Auto-3D-Box-Labeling) · [基准数据集](https://github.com/Hyounjun-Oh/MapBarber/wiki/Benchmark-Datasets) · [基准格式导出](https://github.com/Hyounjun-Oh/MapBarber/wiki/Benchmark-Export) · [帧序列](https://github.com/Hyounjun-Oh/MapBarber/wiki/Frame-Sequences) · [快捷键](https://github.com/Hyounjun-Oh/MapBarber/wiki/Keyboard-Shortcuts) · [文件格式](https://github.com/Hyounjun-Oh/MapBarber/wiki/Files-and-Formats) · [命令行](https://github.com/Hyounjun-Oh/MapBarber/wiki/Command-Line) · [FAQ](https://github.com/Hyounjun-Oh/MapBarber/wiki/FAQ)
+完整指南见 **[Wiki](https://github.com/Hyounjun-Oh/MapBarber/wiki)**（英文、韩文）： [入门](https://github.com/Hyounjun-Oh/MapBarber/wiki/Getting-Started) · [点云标注](https://github.com/Hyounjun-Oh/MapBarber/wiki/Labeling) · [智能选取](https://github.com/Hyounjun-Oh/MapBarber/wiki/Smart-Pick) · [3D 物体标注](https://github.com/Hyounjun-Oh/MapBarber/wiki/3D-Boxes) · [自动 3D 包围盒标注](https://github.com/Hyounjun-Oh/MapBarber/wiki/Auto-3D-Box-Labeling) · [通过 MCP 自动标注](https://github.com/Hyounjun-Oh/MapBarber/wiki/Auto-Labeling-with-MCP) · [基准数据集](https://github.com/Hyounjun-Oh/MapBarber/wiki/Benchmark-Datasets) · [基准格式导出](https://github.com/Hyounjun-Oh/MapBarber/wiki/Benchmark-Export) · [帧序列](https://github.com/Hyounjun-Oh/MapBarber/wiki/Frame-Sequences) · [快捷键](https://github.com/Hyounjun-Oh/MapBarber/wiki/Keyboard-Shortcuts) · [文件格式](https://github.com/Hyounjun-Oh/MapBarber/wiki/Files-and-Formats) · [命令行](https://github.com/Hyounjun-Oh/MapBarber/wiki/Command-Line) · [FAQ](https://github.com/Hyounjun-Oh/MapBarber/wiki/FAQ)
 
 本仓库内：[MCP](../MCP.md)（面向语言模型的工具） · [设计](../DESIGN.md)（结构、内存，以及如何保持与版本 1 相同的结果）。
 

@@ -40,7 +40,7 @@
 
 그 밖에: 라벨과 박스가 든 **벤치마크 데이터셋** 열기(KITTI object·tracking·raw, SemanticKITTI, nuScenes, Argoverse 2), **벤치마크 내보내기**(SemanticKITTI, KITTI object·tracking·tracklets, nuScenes, OpenPCDet), 세 맵 종류 사이의 손실 없는 **변환**, 저장하지 않은 작업의 복구 사본, 일괄 작업용 **명령행**.
 
-자세한 사용법, 전체 단축키, 파일 참고 사항은 **[위키](https://github.com/Hyounjun-Oh/MapBarber/wiki/Home-ko)** 에 있습니다(버전 1 기준으로 썼지만 도구·단축키·문구가 같습니다).
+자세한 사용법, 전체 단축키, 파일 참고 사항은 **[위키](https://github.com/Hyounjun-Oh/MapBarber/wiki/Home-ko)** 에 있습니다.
 
 ## 빠른 시작
 
@@ -190,7 +190,7 @@ gemini mcp add -s user mapbarber-window /path/to/MapBarber/build/app/mapbarber-m
 
 ## 문서
 
-자세한 사용법은 **[위키](https://github.com/Hyounjun-Oh/MapBarber/wiki/Home-ko)** 에 있습니다: [시작하기](https://github.com/Hyounjun-Oh/MapBarber/wiki/Getting-Started-ko) · [포인트 클라우드 라벨링](https://github.com/Hyounjun-Oh/MapBarber/wiki/Labeling-ko) · [스마트 선택](https://github.com/Hyounjun-Oh/MapBarber/wiki/Smart-Pick-ko) · [3D 물체 라벨링](https://github.com/Hyounjun-Oh/MapBarber/wiki/3D-Boxes-ko) · [자동 3D 박스 라벨링](https://github.com/Hyounjun-Oh/MapBarber/wiki/Auto-3D-Box-Labeling-ko) · [벤치마크 데이터셋](https://github.com/Hyounjun-Oh/MapBarber/wiki/Benchmark-Datasets-ko) · [벤치마크 내보내기](https://github.com/Hyounjun-Oh/MapBarber/wiki/Benchmark-Export-ko) · [프레임 시퀀스](https://github.com/Hyounjun-Oh/MapBarber/wiki/Frame-Sequences-ko) · [단축키](https://github.com/Hyounjun-Oh/MapBarber/wiki/Keyboard-Shortcuts-ko) · [파일 형식](https://github.com/Hyounjun-Oh/MapBarber/wiki/Files-and-Formats-ko) · [명령행](https://github.com/Hyounjun-Oh/MapBarber/wiki/Command-Line-ko) · [FAQ](https://github.com/Hyounjun-Oh/MapBarber/wiki/FAQ-ko) — [English](https://github.com/Hyounjun-Oh/MapBarber/wiki) 판도 있습니다.
+자세한 사용법은 **[위키](https://github.com/Hyounjun-Oh/MapBarber/wiki/Home-ko)** 에 있습니다: [시작하기](https://github.com/Hyounjun-Oh/MapBarber/wiki/Getting-Started-ko) · [포인트 클라우드 라벨링](https://github.com/Hyounjun-Oh/MapBarber/wiki/Labeling-ko) · [스마트 선택](https://github.com/Hyounjun-Oh/MapBarber/wiki/Smart-Pick-ko) · [3D 물체 라벨링](https://github.com/Hyounjun-Oh/MapBarber/wiki/3D-Boxes-ko) · [자동 3D 박스 라벨링](https://github.com/Hyounjun-Oh/MapBarber/wiki/Auto-3D-Box-Labeling-ko) · [MCP 오토 라벨링](https://github.com/Hyounjun-Oh/MapBarber/wiki/Auto-Labeling-with-MCP-ko) · [벤치마크 데이터셋](https://github.com/Hyounjun-Oh/MapBarber/wiki/Benchmark-Datasets-ko) · [벤치마크 내보내기](https://github.com/Hyounjun-Oh/MapBarber/wiki/Benchmark-Export-ko) · [프레임 시퀀스](https://github.com/Hyounjun-Oh/MapBarber/wiki/Frame-Sequences-ko) · [단축키](https://github.com/Hyounjun-Oh/MapBarber/wiki/Keyboard-Shortcuts-ko) · [파일 형식](https://github.com/Hyounjun-Oh/MapBarber/wiki/Files-and-Formats-ko) · [명령행](https://github.com/Hyounjun-Oh/MapBarber/wiki/Command-Line-ko) · [FAQ](https://github.com/Hyounjun-Oh/MapBarber/wiki/FAQ-ko) — [English](https://github.com/Hyounjun-Oh/MapBarber/wiki) 판도 있습니다.
 
 이 저장소 안: [MCP](../MCP.md) (언어 모델용 도구) · [설계](../DESIGN.md) (구조, 메모리, 버전 1 과 같은 결과를 지키는 방법).
 

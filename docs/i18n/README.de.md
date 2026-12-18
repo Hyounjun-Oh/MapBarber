@@ -40,7 +40,7 @@
 
 Außerdem: **Benchmark-Datensätze** mit ihren Labels und Quadern öffnen (KITTI object, tracking und raw, SemanticKITTI, nuScenes, Argoverse 2), **Benchmark-Export** (SemanticKITTI, KITTI object, tracking und Tracklets, nuScenes, OpenPCDet), verlustfreie **Umwandlung** zwischen den drei Kartenarten, Sicherheitskopien ungespeicherter Arbeit und eine **Kommandozeile** für Stapelarbeit.
 
-Ausführliche Anleitung, alle Tastenkürzel und die Hinweise zu Dateien stehen im **[Wiki](https://github.com/Hyounjun-Oh/MapBarber/wiki)** (für Version 1 geschrieben: Werkzeuge, Tasten und Texte sind hier dieselben).
+Ausführliche Anleitung, alle Tastenkürzel und die Hinweise zu Dateien stehen im **[Wiki](https://github.com/Hyounjun-Oh/MapBarber/wiki)**.
 
 ## Schnellstart
 
@@ -86,7 +86,7 @@ Kein Netzwerkport wird geöffnet, Dateien werden nur unter den genannten Ordnern
 
 ## Dokumentation
 
-Die vollständige Anleitung steht im **[Wiki](https://github.com/Hyounjun-Oh/MapBarber/wiki)** (Englisch, Koreanisch): [Erste Schritte](https://github.com/Hyounjun-Oh/MapBarber/wiki/Getting-Started) · [Punktwolken-Beschriftung](https://github.com/Hyounjun-Oh/MapBarber/wiki/Labeling) · [Intelligente Auswahl](https://github.com/Hyounjun-Oh/MapBarber/wiki/Smart-Pick) · [3D-Objekt-Beschriftung](https://github.com/Hyounjun-Oh/MapBarber/wiki/3D-Boxes) · [3D-Quader-Beschriftung](https://github.com/Hyounjun-Oh/MapBarber/wiki/Auto-3D-Box-Labeling) · [Benchmark-Datensätze](https://github.com/Hyounjun-Oh/MapBarber/wiki/Benchmark-Datasets) · [Benchmark-Export](https://github.com/Hyounjun-Oh/MapBarber/wiki/Benchmark-Export) · [Frame-Sequenzen](https://github.com/Hyounjun-Oh/MapBarber/wiki/Frame-Sequences) · [Tastenkürzel](https://github.com/Hyounjun-Oh/MapBarber/wiki/Keyboard-Shortcuts) · [Dateien und Formate](https://github.com/Hyounjun-Oh/MapBarber/wiki/Files-and-Formats) · [Kommandozeile](https://github.com/Hyounjun-Oh/MapBarber/wiki/Command-Line) · [FAQ](https://github.com/Hyounjun-Oh/MapBarber/wiki/FAQ)
+Die vollständige Anleitung steht im **[Wiki](https://github.com/Hyounjun-Oh/MapBarber/wiki)** (Englisch, Koreanisch): [Erste Schritte](https://github.com/Hyounjun-Oh/MapBarber/wiki/Getting-Started) · [Punktwolken-Beschriftung](https://github.com/Hyounjun-Oh/MapBarber/wiki/Labeling) · [Intelligente Auswahl](https://github.com/Hyounjun-Oh/MapBarber/wiki/Smart-Pick) · [3D-Objekt-Beschriftung](https://github.com/Hyounjun-Oh/MapBarber/wiki/3D-Boxes) · [3D-Quader-Beschriftung](https://github.com/Hyounjun-Oh/MapBarber/wiki/Auto-3D-Box-Labeling) · [Automatisches Beschriften über MCP](https://github.com/Hyounjun-Oh/MapBarber/wiki/Auto-Labeling-with-MCP) · [Benchmark-Datensätze](https://github.com/Hyounjun-Oh/MapBarber/wiki/Benchmark-Datasets) · [Benchmark-Export](https://github.com/Hyounjun-Oh/MapBarber/wiki/Benchmark-Export) · [Frame-Sequenzen](https://github.com/Hyounjun-Oh/MapBarber/wiki/Frame-Sequences) · [Tastenkürzel](https://github.com/Hyounjun-Oh/MapBarber/wiki/Keyboard-Shortcuts) · [Dateien und Formate](https://github.com/Hyounjun-Oh/MapBarber/wiki/Files-and-Formats) · [Kommandozeile](https://github.com/Hyounjun-Oh/MapBarber/wiki/Command-Line) · [FAQ](https://github.com/Hyounjun-Oh/MapBarber/wiki/FAQ)
 
 In diesem Repository: [MCP](../MCP.md) (Werkzeuge für ein Sprachmodell) · [Aufbau](../DESIGN.md) (Struktur, Speicher und wie die Ergebnisse gleich denen von Version 1 bleiben).
 
