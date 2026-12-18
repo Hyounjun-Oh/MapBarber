@@ -8,7 +8,8 @@ authors:
 repository-code: "https://github.com/Hyounjun-Oh/MapBarber"
 url: "https://github.com/Hyounjun-Oh/MapBarber"
 license: MIT
-version: "2"
+version: "2.0.0"
+date-released: "2026-12-18"
 keywords:
   - point cloud labeling
   - LiDAR

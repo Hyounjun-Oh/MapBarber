@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Hyounjun Oh - MapBarber, https://github.com/Hyounjun-Oh/MapBarber
 
 cmake_minimum_required(VERSION 3.22)
-project(mapbarber_cpp VERSION 0.0.1 LANGUAGES CXX)
+project(mapbarber_cpp VERSION 2.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
